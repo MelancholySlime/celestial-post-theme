@@ -1,5 +1,23 @@
 [
   {
+    "id": "2026-12-13-c",
+    "title": "THÔNG BÁO QUAN TRỌNG: VER 3.5 (thực ra là ver 3.123.111) 🐄 · 1/3",
+    "date": "13/12/2026",
+    "body": "Sau khi nhận được nhiều góp ý, mình thấy lỗi cuộn trang, giật lag xảy ra nhiều nhất trên hệ điều hành iOS. Mấy ngày qua mình đã dành thời gian sửa lại toàn diện, đồng thời tinh chỉnh thêm một số tính năng ở bản cập nhật mới\n\nĐặc biệt, mình xin gửi lời cảm ơn đến các tình iu đã dành thời gian giúp mình test lỗi và tính năng trên iOS 💗\n\nDưới đây là những thay đổi chính:\n\n✦ Sửa lỗi\n• Giảm phần lớn (maybe khoảng 80%) tình trạng kéo giật, tự nhảy chat.\n• Giảm tình trạng gõ chữ chậm, đơ và trang tự tải lại trang khi đang chat.\n• Sửa lỗi cuộn lên xuống, sửa lỗi tùy chỉnh không hiện trong Studio.\n\n✦ Ý tưởng từ các tình iu\n• Thư mục ở mục History: dùng như Drive — tạo thư mục để gom các phiên chat cùng loại, kéo thả, đặt tên, đổi icon. Lưu ý: thư mục không tự đồng bộ giữa điện thoại và laptop (do hạn chế của Studio), mỗi thiết bị lưu riêng. Muốn chuyển sang máy khác thì chép mã hoặc gửi link thư mục.\n• Sổ tay trích đoạn & quote: ghi lại những điều cần nhớ trong từng phiên chat (xem được cả ghi chú của phiên khác), tạo quote và tự trang trí blink blink ✨\n• Câu rên sẵn (mình tự hiểu là kho câu chat thông dụng 🐄): kho đang để trống để bồ tự thêm theo ý mình (xin lỗi vì toàn để AI rên hộ 🙏🏻). Cho tiện hơn, mình thêm tính năng quét chat: mở phiên chat có thoại cũ, quét đoạn thoại là thêm thẳng vào kho, khỏi phải gõ lại.\n• Xóa chat: dành cho các tình iu không thích chuyển sinh mà thích tóm tắt rồi xóa chat cũ (xem trước được nội dung sẽ bị xóa)."
+  },
+  {
+    "id": "2026-12-13-b",
+    "title": "Ver 3.5 · Tính năng mới · 2/3",
+    "date": "13/12/2026",
+    "body": "✦ Tính năng mới\n• Tìm tin: tìm nhanh trong chat, đúng như tên gọi.\n• Nghe nhạc từ điện thoại của chồng iu (trong mục Khám phá): ver 3 chỉ xem được playlist, còn ver 3.5 đã nghe được nhạc thật từ điện thoại của mấy chồng.\n• Chỉnh sửa đoạn trích: câu trả lời của AI rất ưng nhưng có câu thoại cringe hay một hành động hơi OOC? Bồ chỉ cần bôi đen đúng đoạn đó và nhờ AI viết lại, phần còn lại giữ nguyên. Có thể ghi yêu cầu cụ thể để AI sửa theo ý bồ.\n• Thêm lệnh vào System Instructions: đúng như tên gọi.\n• Che mắt: ngứa tay muốn chat ⚡️ nơi công cộng nhưng sợ người bên cạnh dòm vào màn hình? Chỉ cần chạm 2 hoặc 3 lần vào chỗ trống, bấm nút che nhanh, hoặc nhấn Ctrl+Shift+X trên máy tính, màn hình lập tức biến thành một tài liệu bất kỳ (các môn lớp 12, đại học, tài liệu văn phòng, hoặc tài liệu bồ tự thêm) để ứng phó tình huống khó xử 🐄. Trên máy tính còn bật được chế độ che kèm toàn màn hình để ẩn luôn thanh địa chỉ. Mong là một ngày nào đó nó sẽ hữu ích.\n• Và vài tính năng nhỏ khác mà có thể mình quên mất…"
+  },
+  {
+    "id": "2026-12-13-a",
+    "title": "Ver 3.5 · Cách cập nhật & khi gặp lỗi · 3/3",
+    "date": "13/12/2026",
+    "body": "✦ Cập nhật ver 3.5\n• Đối với tiện ích Tampermonkey\n- Mở tiện ích Tampermonkey và vào mục chỉnh sửa của file Celestial đang mở (ô hình vuông có cây bút)\n- Vào thiết đặt (nằm kế trình chỉnh sửa) và lướt xuống\n- Ở mục Các cập nhật -> nhấn vào \"Kiểm tra các cập nhật của tập lệnh người dùng” để cập nhật bản đã fix\n- Tải lại trang đang chat -> Cập nhật xong -> Mở studio thấy bản 3.123.111 thì đúng bản mới nhất.\n\n• Đối với ứng dụng Stay\n- Mở app Stay và vào mục Library (Thư viện).\n- Bấm vào script Celestial Post để mở trang chi tiết.\n- Tìm nút Check for updates / Update và bấm.\n- Tiện thể bật luôn Auto update (tự cập nhật) nếu có.\n- Mở lại AI Studio và tải lại trang đang chat -> Cập nhật xong -> Mở studio thấy bản 3.123.111 thì đúng bản mới nhất.\n\n✦ Khi gặp lỗi\nCode chắc chắn chưa hoàn hảo 100%, đôi lúc vẫn có lỗi hoặc lag. Nếu gặp lỗi, bồ có hai cách:\n1. Góp ý qua hòm thư trong theme (mình không check thường xuyên nên sẽ cập nhật hơi chậm).\n2. Nhắn tin trực tiếp cho mình, mình sẽ gửi bồ bản cập nhật nhanh hơn phần nào.\n\nRiêng tình trạng giật lag thì hơi bất khả kháng, vì code vốn đã nặng và dạo này Google AI Studio cũng chạy không ổn định. Nếu bồ thích theme và muốn khắc phục hẳn, cứ nhắn trực tiếp để mình xem từng trường hợp (không đảm bảo sẽ fix được 🐄).\n\nSau bản 3.5 này, có thể mình sẽ tạm ngưng ra phiên bản mới một thời gian vì đã cạn ý tưởng và cũng dành thời gian cho việc cá nhân hơn. Khi nào rảnh, mình sẽ cook preset mới.\n\nCuối cùng, cảm ơn mọi người vì đã yêu thích theme của mình. Chúc mọi người có trải nghiệm thật ổn định 💗"
+  },
+  {
     "id": "2026-12-07-c",
     "title": "Celestial mượt hơn trên máy yếu (v3.118.161)",
     "date": "07/12/2026",
