@@ -1,5 +1,12 @@
 [
   {
+    "id": "2026-12-14-a",
+    "title": "Vài lời nhắn gửi đến các tình yêu đang dùng theme của mình 💗",
+    "date": "14/12/2026",
+    "until": "2026-12-15T23:59:59+07:00",
+    "body": "1. Về bản cập nhật hiện tại\nBản mới nhất hiện tại là 3.123.132 (đã sửa thêm vài lỗi lặt vặt). Bồ nhớ cập nhật link và kiểm tra lại trong Studio xem đã lên đúng bản này chưa. Nếu gặp lỗi như báo hạ cấp hoặc không dò được bản mới, cứ copy và dán lại link cài đặt bên dưới:\n\nhttps://raw.githubusercontent.com/tnpanh/celestial-post-theme/main/celestial-post-user.user.js\n\n2. Về thanh hảo cảm\nỞ các bản gần đây, mình có thêm thanh hảo cảm với ý tưởng kiểu Doki nhưng quét sâu hơn. Vì chưa có nhiều thời gian test kỹ nên mình tạm dừng fix tính năng này và để mặc định tắt trong phần cài đặt.\n\nTheo phản hồi của vài tình yêu thì tính năng này hiện vẫn còn khá nhiều lỗi và chưa ổn định. Nếu không dùng, bồ cứ giữ nguyên trạng thái tắt — sẽ không tốn token hay ảnh hưởng gì cả. Còn tình yêu nào muốn nghịch thử thì cứ gửi feedback để mình có thêm dữ liệu chỉnh dần, mình luôn sẵn sàng nhận góp ý.\n\n3. Về việc xóa Thinking nhưng không giảm token\nMình cũng không rõ việc này, nhưng qua thu thập thông tin từ các bài đăng trên group thì mình tự hiểu là hiện tại xóa Thinking sẽ không làm giảm token nữa vì token của Thinking đã được tách thành một mục riêng. Mình chưa rõ có tác động gì tới phiên chat của mọi người không, nhưng có thể phía GGAI sẽ không tính phần này nữa (nếu có chỗ nào mình hiểu sai thì mong mọi người thông cảm giúp mình).\n\nMình vẫn giữ lại mục Dọn Thinking chứ chưa xóa, biết đâu sau này có thay đổi hoặc cập nhật lại.\n\n4. Về tính năng căn lề\nMình đã thêm tùy chọn căn lề trái, phải, giữa và căn đều cho các khung chat.\n\n5. Đói feedback\nVì nhận được khá ít phản hồi nên mình chưa rõ tình trạng giật lag còn xuất hiện không và các tính năng mới chạy ổn định chưa. Dù trải nghiệm tốt hay chưa tốt rất mong nhận được thêm feedback từ mọi người để mình hoàn thiện dần 💗"
+  },
+  {
     "id": "2026-12-13-c",
     "title": "THÔNG BÁO QUAN TRỌNG: VER 3.5 (thực ra là ver 3.123.111) 🐄 · 1/3",
     "date": "13/12/2026",
