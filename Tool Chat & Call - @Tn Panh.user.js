@@ -2,7 +2,7 @@
 // @name         Tool Chat & Call - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      3.12.0
+// @version      3.12.1
 // @description  Nhắn tin, gọi điện với char, char cũng tự nhắn cho bạn. Giao diện như ứng dụng nhắn tin, gọi điện và ghi âm nghe được khi có Tool Voice Char. Chạy trên Google AI Studio, không cần API
 // @match        https://aistudio.google.com/*
 // @grant        GM_getValue
@@ -12,11 +12,11 @@
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
-/* Tool Chat & Call v3.12.0 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
+/* Tool Chat & Call v3.12.1 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
 (() => {
 const main = PRE => {
   if (document.documentElement.hasAttribute('data-ggmsg-app')) return;
-  document.documentElement.setAttribute('data-ggmsg-app', '3.12.0');
+  document.documentElement.setAttribute('data-ggmsg-app', '3.12.1');
 
   /* ================= Lưu trữ ================= */
   const NS = 'ggmsg:';
@@ -200,6 +200,8 @@ const main = PRE => {
     return null;
   }
   const setBox = (e, v) => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event('input', { bubbles: true })); };
+  /* Chỉ lượt "đưa tin nhắn vào truyện" là thuộc về truyện, mọi lượt khác có dấu này đều là nhắn riêng */
+  const TALE = 'Trong lúc hai bên không gặp nhau, đã có những tin nhắn sau:';
   const ours = x => x.includes(RMARK) || x.includes(MARK);
   function unstash() { const k = load('stash', null); if (!k || k.p !== path()) return; const j = getJob(), e = composer(); if (!e || (j && phase !== 'run')) return; if (!e.value.trim()) setBox(e, k.x); save('stash', null); }
   /* Điền ô chat, không đè chữ bạn đang gõ dở. Bạn là người bấm Run. */
@@ -513,7 +515,7 @@ Chào tạm biệt để cúp máy thì thêm "hang_up": true. Hoàn cảnh hay 
       t.ghost && 'Tin hẹn giờ hay followups không có ở trên thì coi như chưa từng gửi.', full ? JOUT(t) : LANG(t)].filter(Boolean).join('\n\n');
   }
   const REASON = { busy_work: 'đang bận việc', sleeping: 'đang ngủ', in_class: 'đang trong giờ học', silenced: 'đang để im lặng', cooldown: 'chưa trả lời', low_proactivity: 'chưa muốn trả lời', unread_cap_reached: 'chưa trả lời' };
-  const storyMsg = (t, l) => [RMARK, 'Trong lúc hai bên không gặp nhau, đã có những tin nhắn sau:', talk(t, l), 'Coi như các tin này đã xảy ra trong truyện. Những tin hẹn giờ khác không có ở trên thì coi như chưa từng gửi. Hãy viết tiếp cảnh sau đó như bình thường.'].join('\n\n');
+  const storyMsg = (t, l) => [RMARK, TALE, talk(t, l), 'Coi như các tin này đã xảy ra trong truyện. Những tin hẹn giờ khác không có ở trên thì coi như chưa từng gửi. Hãy viết tiếp cảnh sau đó như bình thường.'].join('\n\n');
 
   /* ================= Ứng dụng ================= */
   let view = 'list', tid = null, drafts = {}, ask = '', confirmDel = false, hand = '', handBad = '', draft = {}, picks = new Set(), seek = '', sel = '', quote = null, heard = new Set(), sig = '', typing = false, pushT, warn = '';
@@ -1241,7 +1243,7 @@ Chào tạm biệt để cúp máy thì thêm "hang_up": true. Hoàn cảnh hay 
   const noTag = x => x.replace(/^\s*(?:user|model|you|bạn|người dùng|mô hình)?\s*[•·|]?\s*(?:\d{1,2}[:h]\d{2}(?:\s*[AP]\.?M\.?)?)?\s*/i, '').trim();
   function glance(t) {
     const c = t.textContent, u = isUser(t), drawn = c.length > 400 || !!noTag(textOf(t)) && !(t.id && keptIds().has(t.id) && c.length < 160 && !c.includes('{'));
-    return { u, empty: !drawn, after: !u ? '' : c.includes(MARK) ? 'plan' : c.includes(RMARK) && c.includes('khối mã') ? 'reply' : '', plan: !u && /\d{4}-\d\d-\d\d \d\d:\d\d \|/.test(c), own: !u && c.includes('{') && /"should_send"\s*:|"messages"\s*:\s*\[\s*\{\s*"(?:type|id)"/.test(c) };
+    return { u, empty: !drawn, after: !u ? '' : c.includes(MARK) ? 'plan' : c.includes(RMARK) && !c.includes(TALE) ? 'reply' : '', plan: !u && /\d{4}-\d\d-\d\d \d\d:\d\d \|/.test(c), own: !u && c.includes('{') && /"should_send"\s*:|"messages"\s*:\s*\[\s*\{\s*"(?:type|id)"/.test(c) };
   }
   function cover(all) {
     rest(); boxCheck(); if (coverP !== path()) { coverP = path(); all = true; } if (all) { look = new WeakMap(); anew = true; } if (!anew && !stale.size) return;
