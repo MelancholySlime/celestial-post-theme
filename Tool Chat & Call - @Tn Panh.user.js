@@ -2,7 +2,7 @@
 // @name         Tool Chat & Call - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      3.5.0
+// @version      3.9.2
 // @description  Nhắn tin, gọi điện với char, char cũng tự nhắn cho bạn. Giao diện như ứng dụng nhắn tin, gọi điện và ghi âm nghe được khi có Tool Voice Char. Chạy trên Google AI Studio, không cần API
 // @match        https://aistudio.google.com/*
 // @grant        GM_getValue
@@ -12,11 +12,11 @@
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
-/* Tool Chat & Call v3.5.0 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
+/* Tool Chat & Call v3.9.2 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
 (() => {
 const main = PRE => {
   if (document.documentElement.hasAttribute('data-ggmsg-app')) return;
-  document.documentElement.setAttribute('data-ggmsg-app', '3.5.0');
+  document.documentElement.setAttribute('data-ggmsg-app', '3.9.2');
 
   /* ================= Lưu trữ ================= */
   const NS = 'ggmsg:';
@@ -123,7 +123,7 @@ const main = PRE => {
   .m.f .b{border-top-left-radius:20px}.m.z .b{border-bottom-left-radius:20px}
   .m.me{align-self:flex-end}.m.me .b{background:var(--c);color:#fff;border-radius:20px 7px 7px 20px}.m.me.f .b{border-top-right-radius:20px}.m.me.z .b{border-bottom-right-radius:20px}
   .meta{font-size:12px;color:var(--mute);padding:4px 6px 0 42px}.meta.me{align-self:flex-end;padding-left:0}.meta button{font-weight:600;color:var(--deep);padding:8px;margin:-8px 0}
-  .dots{display:flex;gap:4px;padding:14px 15px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--mute);animation:d 1.3s infinite}.dots i:nth-child(2){animation-delay:.16s}.dots i:nth-child(3){animation-delay:.32s}
+  .cap .dots{padding:10px 0!important}.dots{display:flex;gap:4px;padding:14px 15px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--mute);animation:d 1.3s infinite}.dots i:nth-child(2){animation-delay:.16s}.dots i:nth-child(3){animation-delay:.32s}
   @keyframes d{0%,60%,100%{opacity:.25}30%{opacity:.9}}
   textarea,input[type=text]{font:inherit;color:var(--ink);background:var(--soft);border:0;border-radius:16px;padding:12px 15px;width:100%;display:block;resize:none;font-weight:400}
   .bar{flex:none;display:flex;align-items:flex-end;margin:6px 12px calc(12px + env(safe-area-inset-bottom));padding:4px;border-radius:27px;background:var(--bub);box-shadow:0 1px 2px rgba(20,16,24,.05),0 4px 16px rgba(20,16,24,.07)}
@@ -161,8 +161,11 @@ const main = PRE => {
   const pageCss = h('style', {}, `${CV}{display:block!important;position:relative!important;height:44px!important;min-height:0!important;max-height:44px!important;overflow:hidden!important;padding:0!important;margin:6px auto!important;border:0!important;background:none!important;box-shadow:none!important;outline:0!important}
   ${CV}:not(#gg1):not(#gg2):not(#gg3):not(#gg4):not(#gg5):not(#gg6){overflow:hidden!important;contain:paint!important}${CV}:not(#gg1):not(#gg2):not(#gg3):not(#gg4):not(#gg5):not(#gg6)>*{max-height:44px!important;min-height:0!important;overflow:hidden!important}
   html[data-ggmsg-rest]:not([data-ggmsg-show]) ms-chat-turn[data-ggmsg]:not(#gg1):not(#gg2):not(#gg3):not(#gg4):not(#gg5):not(#gg6){display:none!important}
+  html:not([data-ggmsg-show]) ms-chat-turn[data-ggmsg][data-ggfar]:not(#gg1):not(#gg2):not(#gg3):not(#gg4):not(#gg5):not(#gg6){display:none!important}
   html[data-ggmsg-pin] ms-chat-turn:not(#gg1):not(#gg2){width:var(--ggw)!important;min-width:var(--ggw)!important;max-width:none!important}
   html[data-ggmsg-pin] ms-autoscroll-container{overflow-x:clip}
+  [data-ggveil]{visibility:hidden!important;animation-play-state:paused!important}
+  html:not([data-ggmsg-show]) ms-chat-turn[data-ggtale][data-lmp-old]:not(#gg1):not(#gg2):not(#gg3){display:block!important}
   [data-ggblank]:not(#gg1):not(#gg2):not(#gg3):not(#gg4):not(#gg5):not(#gg6){padding-bottom:16px!important;margin-bottom:0!important}[data-ggblank=slack]:not(#gg1):not(#gg2):not(#gg3):not(#gg4):not(#gg5):not(#gg6){min-height:0!important;height:auto!important;flex-grow:0!important}
   [data-ggblank=gone]:not(#gg1):not(#gg2):not(#gg3):not(#gg4):not(#gg5):not(#gg6){height:0!important;min-height:0!important;padding:0!important;margin:0!important;flex:0 0 0px!important}[data-ggblank]:not(#gg1):not(#gg2):not(#gg3):not(#gg4):not(#gg5):not(#gg6)::after{height:0!important;min-height:0!important;padding:0!important;margin:0!important}
   ${CV} *{visibility:hidden!important}${CV}::after{content:none!important;display:none!important}
@@ -184,9 +187,12 @@ const main = PRE => {
   }
   const isUser = t => { const r = t.querySelector('[data-turn-role]'); return r ? /user/i.test(r.getAttribute('data-turn-role')) : !!t.querySelector('.chat-turn-container.user, .user-prompt-container'); };
   const turnEls = () => [...document.getElementsByTagName('ms-chat-turn')];
+  /* So hai đoạn chữ: giống hệt thì khỏi chuẩn hóa */
+  const sameText = (a, b) => a === b || (a.length > 0 && Math.abs(a.length - b.length) < a.length * .3 + 40 && bare(a) === bare(b));
   const bare = x => String(x).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
   const SPIN = '.stoppable-spinner,ms-run-button button.stoppable,run-button button.stoppable,button.run-button.stoppable';
-  const writing = () => [...document.querySelectorAll(SPIN)].some(b => b.getClientRects().length) || [...document.querySelectorAll('button[aria-label*="stop" i],button[aria-label*="dừng" i],ms-run-button button,run-button button,ms-prompt-box button,ms-prompt-input-wrapper button')].some(b => /^(stop|dừng)\b/i.test((b.getAttribute('aria-label') || b.textContent || '').trim()) && b.getClientRects().length);
+  let wrAt = 0, wrV = false; const writing = () => { const n = performance.now(); if (n - wrAt > 60) { wrV = writing0(); wrAt = performance.now(); } return wrV; };
+  const writing0 = () => [...document.querySelectorAll(SPIN)].some(b => b.getClientRects().length) || [...document.querySelectorAll('button[aria-label*="stop" i],button[aria-label*="dừng" i],ms-run-button button,run-button button,ms-prompt-box button,ms-prompt-input-wrapper button')].some(b => /^(stop|dừng)\b/i.test((b.getAttribute('aria-label') || b.textContent || '').trim()) && b.getClientRects().length);
   const labelOf = e => [e.getAttribute('aria-label'), e.placeholder, ...(e.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean).map(i => (document.getElementById(i) || {}).textContent)].join(' ');
   function composer() {
     const ok = e => e.getClientRects().length && !e.readOnly && !e.disabled && !/system|hệ thống/i.test(labelOf(e)) && !e.closest('dialog,[role=dialog],mat-dialog-container,.cdk-overlay-pane');
@@ -227,7 +233,10 @@ const main = PRE => {
     if ((m = x.match(/^\[trả lời\s*:?\s*["“”]?(.+?)["“”]?\]\s*:?\s*(.+)$/i))) return { q: m[1].slice(0, 120), text: m[2] };
     return { text: x };
   }
-  const bareCue = x => String(x || '').replace(/\[[^\]\n]{1,90}\]\s*/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+  /* Lời tả giọng lọt vào chữ: "[thở dốc]", "Hạ thấp giọng, áp sát micro: ..." */
+  const TONED = /^(?![^:：]*(?<!\p{L})(?:anh|em|chị|tôi|mình|cậu|tớ|bạn|tao|mày|cô|chú)(?!\p{L})[^:：]*[:：])\s*[^:：.!?…"“”]{0,70}(?<!\p{L})(?:giọng|thở|cười|thì thầm|thì thào|ngập ngừng|khàn|hít|nghẹn|run|gằn|nức nở|im lặng|micro|mic|cổ họng|nói nhỏ|kìm nén|hắng|tặc lưỡi|lẩm bẩm)(?!\p{L})[^:：.!?…"“”]{0,60}[:：]\s*/iu;
+  const noTone = x => String(x || '').normalize('NFC').replace(/[\[【［][^\]】］\n]{1,120}[\]】］]\s*/g, '').replace(/([（(]\s*)([^（()）]*)(?=[）)])/g, (_, a, b) => a.trim() + b.replace(TONED, '')).replace(TONED, '').replace(/[（(]\s*[）)]/g, '').replace(/[ \t]{2,}/g, ' ').trim();
+  const bareCue = x => String(x || '').replace(/\[[^\]\n]{1,120}\]\s*/g, '').replace(/[ \t]{2,}/g, ' ').trim();
   const recalled = m => m.k === 'unsend' && Date.now() - m.at > 5000;
   /* Tin tiếng nước ngoài phải có bản dịch tiếng Việt trong ngoặc ở cuối */
   const ALIEN = /\p{sc=Han}|[\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{sc=Cyrillic}]{2}/u, HASVI = /[（(][^（()）]*\p{sc=Latin}{2}[^（()）]*[）)]/u;
@@ -244,7 +253,8 @@ const main = PRE => {
       if (k === 'zh' || k === 'ja') y = y.replace(/(?<=[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー])\s*(\.{3,}|[.,!?])/gu, (_, c) => (c.length > 2 ? '……' : { '.': '。', ',': k === 'ja' ? '、' : '，', '!': '！', '?': '？' }[c]));
       return y; }).join('');
   }
-  const readMsg = (t, m, qm) => { const o = fromJson(m, qm); if (!o || o.t) return o; const k = tongue(t); if (o.text && (!o.k || o.k === 'voice')) o.text = mend(t, k, o.text); if (o.lines) o.lines = o.lines.map(x => mend(t, k, x)); return o; };
+  const cleanTr = x => String(x || '').replace(/([（(])([^（()）]*)([）)])/g, (w, a, b, c) => { const y = noTone(b); return y ? a + y + c : ''; });
+  const readMsg = (t, m, qm) => { const o = fromJson(m, qm); if (!o || o.t) return o; const k = tongue(t); if (o.text && (!o.k || o.k === 'voice')) o.text = cleanTr(mend(t, k, o.text)); if (o.text && !o.k) o.text = noTone(o.text) || o.text; if (o.lines) o.lines = o.lines.map(x => cleanTr(mend(t, k, x))); return o; };
   /* User xin nghe giọng, xin gọi hay xin ảnh: char không được lờ đi */
   function wantOf(l) {
     const x = l.filter(m => m.from === 'me' && !m.inc && !m.k).slice(-3).map(m => m.text).join('\n').normalize('NFC').toLowerCase(); if (/(?:đừng|khỏi|không cần|ko cần|thôi)\s+(?:\S+\s+)?(?:voice|gọi|ghi âm|gửi ảnh|chụp)/u.test(x)) return '';
@@ -380,15 +390,16 @@ const main = PRE => {
 - Cấm giọng trợ lý, tổng kết tâm lý, tả hành động hay cảnh. Không bịa user đang làm gì, nghĩ gì.
 - Như người thật: không đáp đủ mọi ý, không nhắc lại lời user, không câu nào cũng hỏi. Một tiếng "Ừ" cũng là một tin.
 - Không giữ đúng vai được thì should_send = false, gate_reason = "ooc_blocked".`;
-  const SPOKEN = 'transcript và lines sẽ được đọc thành tiếng: chỉ ghi lời nói ra miệng, không emoji, đúng thứ tiếng nhân vật nói trong truyện; nếu là tiếng nước ngoài thì kèm bản dịch tiếng Việt trong (...) ở cuối mỗi câu. Ghi chỉ dẫn giọng trong [...] bằng tiếng Việt, 2 đến 6 từ, ngay trong transcript trước chữ chịu ảnh hưởng, chỉ ghi thứ tai nghe được. Không ghi [...] trong bản dịch. tone_hint là sắc giọng chung của cả câu.';
+  const SPOKEN = 'transcript và lines sẽ được đọc thành tiếng: chỉ ghi lời nói ra miệng, không emoji, đúng thứ tiếng nhân vật nói trong truyện; nếu là tiếng nước ngoài thì kèm bản dịch tiếng Việt trong (...) ở cuối mỗi câu. Ghi chỉ dẫn giọng trong [...] bằng tiếng Việt, 2 đến 6 từ, ngay trong transcript trước chữ chịu ảnh hưởng, chỉ ghi thứ tai nghe được. Bản dịch chỉ có lời nói: không [...], không tả giọng, không viết kiểu "Hạ giọng: ...". tone_hint là sắc giọng chung của cả câu.';
   /* Bản rút gọn của luật đạo diễn giọng bên Tool Voice Char, để cuộc gọi và tin thoại có cảm xúc như thoại trong truyện */
   const ACTING = `DIỄN GIỌNG
 - Nghĩ thầm trước: lúc này nhân vật muốn gì, đang giấu gì, cơ thể ra sao (mệt, ngái ngủ, vừa khóc, đang đi ngoài đường). Giọng để lộ ở đúng một chữ hay một câu.
 - Nói như người thật: câu ngắn, bỏ dở, tự ngắt, lặp một chữ, từ đệm đúng thứ tiếng. Không gọi tên cảm xúc của mình. "…" khi chần chừ, "——" khi tự cắt lời.
 - Mỗi câu 1 đến 2 chỉ dẫn, đổi cảm xúc giữa câu thì đặt thêm ở chỗ đổi. Câu bình thường để trống cũng được, nhưng cả lượt không được phẳng một màu.
-- Chọn trong các kiểu: [hít vào sâu, nén lại] [thở dài rất khẽ] [thở hắt ra bằng mũi] [bật hơi cười khẽ qua mũi] [cười nhạt] [ngắt nhịp 0.5s] [lặng 1.5s] [nhỏ dần, buông lơi] [hạ giọng thì thầm sát máy] [giọng khàn, ngái ngủ] [run giọng, kìm nước mắt] [nghẹn ở cổ, ngắt chữ] [gằn thấp, kìm nén] [tỉnh bơ] [trêu chọc, kéo dài giọng] [dịu dàng, vỗ về] [hờn dỗi] [lạnh lùng nhưng giọng hơi run].
+- Chọn trong các kiểu: [hít vào sâu, nén lại] [thở dài rất khẽ] [thở hắt ra bằng mũi] [bật hơi cười khẽ qua mũi] [cười nhạt] [ngắt nhịp 0.5s] [lặng 1.5s] [bỏ lửng cuối câu] [ngập ngừng, e dè] [run giọng, kìm nước mắt] [nghẹn ở cổ, ngắt chữ] [tức giận, kìm lại] [tỉnh bơ] [trêu chọc, kéo dài giọng] [dịu dàng, vỗ về] [hờn dỗi] [lạnh lùng nhưng giọng hơi run].
 - Càng đau càng nói nhỏ và chậm. Khóc hay níu kéo thì chẻ thành từng mẩu 2 đến 5 chữ. Cảm xúc nối từ câu trước sang, không đổi đột ngột.
-- Cùng một cảm xúc, mỗi tính cách lộ ra một kiểu. Lạnh: càng xúc động càng ít chữ, giọng thấp. Miệng độc: mắng trước, nhỏ giọng sau. Dịu: chậm, mềm, có khoảng nghỉ. Nhút nhát: ngắt quãng, nói nhỏ. Lưu manh: cười trong giọng, lúc thật lòng thì hết cười. Bá đạo: câu mệnh lệnh ngắn, không hỏi. Sôi nổi: nhanh, dồn chữ. Chững chạc: đều, vững. Bám dính: kéo dài giọng, dỗi. Cộc: hai ba chữ, gằn. Chiếm hữu: êm đến đáng sợ. U uất: nhỏ, hụt hơi. Phúc hắc: ngọt, hơi chậm. Quyến rũ: thấp, sát máy. Đanh đá: nhanh, sắc. Nghiêm: gọn, rõ. Lười: ngái ngủ, nuốt chữ. Ngây thơ: trong, nói thẳng.
+- Chỉ dẫn tả cảm xúc, nhịp, hơi thở, tiếng cười. Không tả chất giọng (trầm, khàn, đục, hạ giọng, thì thầm, sát máy) vì giọng đã chọn sẵn, chỉ ghi khi vừa ngủ dậy hoặc đang ốm.
+- Cùng một cảm xúc, mỗi tính cách lộ ra một kiểu. Lạnh: càng xúc động càng ít chữ. Miệng độc: mắng trước, dịu lại sau. Dịu: chậm, mềm, có khoảng nghỉ. Nhút nhát: ngắt quãng, nói nhỏ. Lưu manh: cười trong giọng, lúc thật lòng thì hết cười. Bá đạo: câu mệnh lệnh ngắn, không hỏi. Sôi nổi: nhanh, dồn chữ. Chững chạc: đều, vững. Bám dính: kéo dài giọng, dỗi. Cộc: hai ba chữ, gằn. Chiếm hữu: êm đến đáng sợ. U uất: nhỏ, hụt hơi. Phúc hắc: ngọt, hơi chậm. Quyến rũ: chậm, lơi. Đanh đá: nhanh, sắc. Nghiêm: gọn, rõ. Lười: ngái ngủ, nuốt chữ. Ngây thơ: trong, nói thẳng.
 Phẳng: "我很想你。" Thật: "[bật hơi cười khẽ qua mũi] 没事就不能打给你？[ngắt nhịp 0.6s] [nhỏ dần, buông lơi] ……就是想听听你声音。 (Không có gì thì không gọi cho em được à? ……Chỉ muốn nghe giọng em thôi.)"`;
   const TYPES = `type: text (1 đến 3 bong bóng ngắn), emoji_only, kaomoji, voice, missed_call, incoming_call (gọi thật, user có thể bắt máy; lines là 1 đến 3 câu nói ngay khi user bắt máy), photo (text tả ảnh), react (emoji thả vào tin cuối của user), unsend (gửi rồi thu lại). Chỉ dùng kiểu hợp char_profile và bối cảnh. ${SPOKEN}`;
   const MJ = '{ "type": "text", "text": "", "vi": "", "emoji": "", "kaomoji": "", "voice": { "transcript": "", "duration_sec": 5, "tone_hint": "" }, "missed_call": { "reason": "", "ring_count": 2 }, "incoming_call": { "reason": "", "lines": [""], "tone_hint": "", "voice_state": "" }, "typing_gap_ms": 1200, "reply_to_msg_id": "" }';
@@ -430,11 +441,20 @@ Phẳng: "我很想你。" Thật: "[bật hơi cười khẽ qua mũi] 没事�
   const askWay = t => !relay(t) && (!t.way || needMemo(t));
   const JWAY = '"call_style": { "pace": "slow|normal|fast", "pitch": "low|normal|high", "volume": "soft|normal|loud", "talk": "quiet|normal|chatty", "note": "" }';
   const WAYASK = t => `call_style: cách ${t.name} nói chuyện điện thoại, rút từ System instructions (giọng, nhịp nói, tính cách, tuổi, nghề). Chỗ nào prompt không nói thì suy từ tính cách, không trái prompt. pace là nhịp nói, pitch là giọng hơi thấp hay hơi cao, volume là nói nhỏ hay to. talk: quiet là ít nói, đợi user; chatty là nói dồn dập, liên tục, chưa đợi user đáp đã nói tiếp. note: tối đa 25 từ tả nét riêng khi gọi.`;
-  const STATEASK = 'voice_state: giọng ngay lúc này, vài chữ tiếng Việt, xét now_local, lịch sinh hoạt trong System instructions và cảnh truyện: mới ngủ dậy, buồn ngủ, ốm, say, vừa khóc, đang chạy, nói lén, chỗ ồn, đang giận... Bị gọi lúc đang ngủ thì là mới ngủ dậy: khàn nhẹ, nói nhỏ, câu ngắn. Bình thường thì để trống.';
+  /* Mỗi cuộc gọi là một hoàn cảnh khác nhau, lấy từ truyện và prompt, không lặp cuộc trước */
+  function STATEASK(t) {
+    const now = call && call.tid === t.id ? call.state || '' : '', old = arr(t.states).slice(-6), n = t.name;
+    if (now && call.said) return `voice_state đang là "${now}": giữ nguyên, hoặc chuyển tự nhiên theo diễn biến cuộc gọi (hết giận thì dịu, vừa ra chỗ yên hơn...).`;
+    return `voice_state: ${n} đang ở hoàn cảnh nào và tâm trạng gì ngay lúc này, viết "hoàn cảnh, tâm trạng", vài chữ tiếng Việt. Chọn theo thứ tự: cảnh gần nhất trong truyện; nghề, lịch, thói quen, sở thích trong System instructions; now_local là thứ mấy, mấy giờ; điều vừa nhắn cho nhau. Không có manh mối thì chọn một việc đời thường hợp với ${n}.
+  Gợi ý hoàn cảnh: đang ăn khuya, lái xe, đi bộ về, nấu ăn, trong phòng họp, giữa giờ học, ở quán ồn, trú mưa, ngoài trời lạnh, vừa tắm xong, tăng ca, chơi game, nằm trên giường, ngoài ban công, vừa tập xong, hơi say, sóng yếu, trước trận, trốn ra gọi lén.
+  Gợi ý tâm trạng: nhớ, hồi hộp, vui, trêu, dỗi, ghen, lo, giận, buồn, mệt, có lỗi, bình thản, nghiêm túc, dịu dàng, xa cách.
+  Ngủ dậy và ốm chỉ dùng khi đúng giờ ngủ của ${n} hoặc truyện có nói.${old.length ? ` Các cuộc trước đã là: ${old.join('; ')}. Lần này phải khác.` : ''}
+- Hoàn cảnh phải lộ ra trong lời nói và cách nói, không kể ra: lái xe thì đang nói bỗng ngưng rồi nói tiếp, chỗ ồn thì hỏi lại, họp thì nói gọn, ăn thì nói dở câu, sóng yếu thì hỏi còn nghe không. Chỉ thoáng qua một hai chỗ, không lặp.`;
+  }
   function callWay(t) {
     const w = wayOf(t), n = t.name, how = { chatty: `${n} nói nhiều, dồn dập: messages 3 đến 6 câu nối liền, tự nhảy ý, tự hỏi tự đáp, chưa đợi user trả lời đã nói tiếp. if_silent 2 đến 3 mục, after_sec 1 đến 3.`, quiet: `${n} ít lời: messages 1 đến 2 câu rất ngắn, chịu được khoảng lặng, để user nói. if_silent 0 đến 1 mục, after_sec 9 đến 15.`, normal: `messages 1 đến 3 câu, nói rồi nhường lời. if_silent 1 mục, after_sec 6 đến 10.` };
-    const pace = { slow: 'Nhịp chậm rãi, từ tốn, có khoảng nghỉ giữa ý.', fast: 'Nhịp nhanh, câu dính nhau, đôi khi nuốt chữ hoặc tự cắt lời.' }[w.pace], pit = { low: 'Giọng hơi thấp, trầm.', high: 'Giọng hơi cao, dễ vút lên khi có cảm xúc.' }[w.pitch], vol = { soft: 'Nói nhỏ, sát máy.', loud: 'Nói to, rõ.' }[w.volume];
-    return `CÁCH NÓI KHI GỌI CỦA RIÊNG ${n.toUpperCase()}\n${t.way || t.wayMy ? `- ${how[w.talk]}\n${[pace, pit, vol, w.note].filter(Boolean).map(x => `- ${x}`).join('\n')}` : `- Theo System instructions: người nói nhiều thì ${how.chatty.slice(n.length + 1)} Người ít lời thì 1 đến 2 câu ngắn. Còn lại 1 đến 3 câu.`}\n- if_silent: câu ${n} tự nói thêm nếu user vẫn im, đúng tính cách (người thì nói tiếp chuyện khác, người thì hỏi còn đó không, người thì thở dài), không lặp ý vừa nói. Cùng cách viết với transcript.\n- ${STATEASK}`;
+    const pace = { slow: 'Nhịp chậm rãi, từ tốn, có khoảng nghỉ giữa ý.', fast: 'Nhịp nhanh, câu dính nhau, đôi khi nuốt chữ hoặc tự cắt lời.' }[w.pace], pit = { low: 'Nói điềm, ít lên giọng.', high: 'Dễ vút lên khi có cảm xúc.' }[w.pitch], vol = { soft: 'Nói nhẹ nhàng.', loud: 'Nói to, rõ.' }[w.volume];
+    return `CÁCH NÓI KHI GỌI CỦA RIÊNG ${n.toUpperCase()}\n${t.way || t.wayMy ? `- ${how[w.talk]}\n${[pace, pit, vol, w.note].filter(Boolean).map(x => `- ${x}`).join('\n')}` : `- Theo System instructions: người nói nhiều thì ${how.chatty.slice(n.length + 1)} Người ít lời thì 1 đến 2 câu ngắn. Còn lại 1 đến 3 câu.`}\n- if_silent: câu ${n} tự nói thêm nếu user vẫn im, đúng tính cách (người thì nói tiếp chuyện khác, người thì hỏi còn đó không, người thì thở dài), không lặp ý vừa nói. Cùng cách viết với transcript.\n- Mỗi câu nói liền hơi như người thật: hiếm khi dùng dấu …, không ghi [ngắt nhịp] hay [lặng] giữa câu, cả lượt nhiều nhất một chỗ ngập ngừng.\n- ${STATEASK(t)}`;
   }
   const askTrait = t => !t.traits && !t.traitAsk;
   const ASKED = t => `${askLang(t) ? `\nchar_lang: zh, ja, ko, en, ru, fr hoặc vi, là thứ tiếng ${t.name} phải nói. Đọc lại System instructions và mọi lời user dặn trong cuộc chat: có lệnh nói tiếng mẹ đẻ, thoại song ngữ, hay thoại kèm bản dịch thì ghi đúng tiếng mẹ đẻ của ${t.name}, không ghi vi. Xét cả lệnh mới thêm gần đây. Ghi khóa này trước rồi viết messages đúng thứ tiếng đó.` : ''}${askTrait(t) ? `\nchar_traits: 3 đến 6 tính từ tiếng Việt tả tính cách ${t.name}, nét rõ nhất trước.` : ''}${askWay(t) ? '\n' + WAYASK(t) : ''}`;
@@ -457,6 +477,13 @@ Phẳng: "我很想你。" Thật: "[bật hơi cười khẽ qua mũi] 没事�
   const tailOut = (t, all) => { const x = storyTail(t), k = bare(x).slice(-80); if (!x || (!all && tailAt[t.id] === k)) return ''; tailAt[t.id] = k; return `Cảnh gần nhất trong truyện:\n…${x}`; };
   /* Char chủ động gọi: lâu chưa gọi thì nhắc AI là được phép */
   const callTip = t => { const p = t.prof || {}, l = t.msgs.filter(m => m.shown && m.from !== 'sys'), i = l.map(m => m.from === 'char' && (m.k === 'call' || m.k === 'ring')).lastIndexOf(true); return p.call === 'never' || busyAt(t, Date.now()) || l.slice(i + 1).filter(m => m.from === 'me').length < 6 ? '' : `${t.name} được tự gọi cho user. Lượt này nếu có lý do thật (nhớ, lo, giận, ghen, chuyện khó gõ bằng chữ, user nhắn cụt lủn hay lạ thường) thì dùng type incoming_call, không có thì cứ nhắn.`; };
+  /* Bao lâu thì char tự gọi, tính theo số tin bạn nhắn từ lần char gọi gần nhất */
+  const RINGS = { '': 'Theo tính cách', often: 'Hay gọi', some: 'Thỉnh thoảng', off: 'Không' };
+  function ringSoon(t) {
+    const p = t.prof || {}, how = t.ringMy || '', need = how === 'often' ? 2 : how === 'some' ? 5 : p.call === 'playful' ? 5 : 9; if (how === 'off' || (!how && p.call === 'never') || busyAt(t, Date.now())) return false;
+    const l = t.msgs.filter(m => m.shown && m.from !== 'sys'), i = l.map(m => m.from === 'char' && (m.k === 'call' || m.k === 'ring') && !m.none).lastIndexOf(true); return l.slice(i + 1).filter(m => m.from === 'me').length >= need;
+  }
+  const RINGASK = t => ringSoon(t) ? `${t.name} SẼ TỰ GỌI: followups lần này có đúng một mốc, after_minutes 2 đến 10, messages là một phần tử { "type": "incoming_call", "incoming_call": { "reason": "", "lines": [""], "voice_state": "" } }. Lý do gọi thật, nối với chuyện đang nói hoặc việc ${t.name} đang làm, đúng tính cách. voice_state ghi hoàn cảnh và tâm trạng lúc gọi${arr(t.states).length ? `, khác các cuộc trước (${arr(t.states).slice(-4).join('; ')})` : ''}. lines là 1 đến 3 câu nói ngay khi user bắt máy.` : '';
   const askName = t => !t.named && !t.nameAsk && !relay(t);
   const JOUT = t => `Chỉ trả về một khối mã chứa một JSON, bỏ khóa không dùng:\n\`\`\`json\n{ ${JLANG(t)}"should_send": true, "gate_reason": "ok|busy_work|sleeping|in_class|silenced|cooldown|low_proactivity|ooc_blocked", ${speed() === 'off' ? '"delivery_delay_sec": 3, ' : ''}"messages": [${MJ}], "followups": [{ "after_minutes": 40, "messages": [] }]${speed() === 'off' ? ', "ooc_self_check": { "passed": true, "notes": "" }' : ''}${hasHello(t) ? '' : ', "hello_lines": ["", "", ""]'}${t.prof ? '' : ', ' + PJ}${askTrait(t) ? ', "char_traits": ""' : ''}${askWay(t) ? ', ' + JWAY : ''}${askName(t) ? ', "char_name": ""' : ''}${needMemo(t) ? ', "memo": ""' : ''} }\n\`\`\`${hasHello(t) ? '' : '\n' + HELLO(t)}\n${VI}${ASKED(t)}${askName(t) ? `\nchar_name: tên riêng của nhân vật đang nhắn, đúng như trong truyện. "${t.name}" lấy từ tiêu đề cuộc chat nên có thể sai.` : ''}${needMemo(t) ? '\n' + MEMO(t) : ''}\n\n${LANG(t)}`;
   const FOLLOW = t => `delivery_delay_sec và typing_gap_ms theo tính cách, từ 1 đến 60 giây. followups: tin ${t.name} tự nhắn nếu user im lặng, ${speed() === 'off' ? 'tối đa 2 mốc' : 'chỉ 1 mốc, 1 đến 2 tin ngắn'}, theo proactive_level (none thì []), nội dung khớp giờ lúc tới. Đang bận, ngủ, học mà không gấp: should_send = false, tin trả lời lúc rảnh để trong followups.
@@ -467,12 +494,12 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     if (miss.length) l = [...miss.filter(m => !l.some(y => y.id === m.id)), ...l].sort((a, b) => a.at - b.at);
     if (talking(t, l)) return [RMARK, talk(t, l), `trigger: phone_call. ${ctx(t, !t.prof || t.sent === sentKey(t))}`, (relay(t) || !t.prof || call.st === 'dial') && HUMAN(t.name).replace('đang gõ điện thoại', 'đang nói chuyện điện thoại'),
       `CUỘC GỌI\n- User đang nói chuyện điện thoại với ${t.name}, hai bên nghe giọng nhau. Các dòng "User" ở trên là lời user nói.\n${call.st === 'dial' && call.hello ? `- User vừa gọi tới. ${t.name} đã bắt máy và vừa nói: "${call.hello}". Nói tiếp ngay sau đó, không chào lại. Người nói nhiều thì nói luôn vào chuyện.\n` : call.st === 'dial' ? `- User vừa gọi tới. Bắt máy thì nói câu đầu tiên. Đang bận, đang ngủ hoặc không muốn nghe thì should_send = false.\n` : ''}- messages: các câu nói liền nhau, mỗi câu một phần tử, như nói thật, có thể ngập ngừng, bỏ dở. Số câu theo cách nói của ${t.name} ở dưới.\n- ${SPOKEN}\n- ${t.name} muốn dừng cuộc gọi thì chào theo tính cách rồi đặt hang_up = true.\n- Câu nói phải ăn nhập với lời user vừa nói và chuyện đang diễn ra, không trả lời chung chung.`,
-      callWay(t), !relay(t) && tailOut(t), ACTING,
+      callWay(t), !relay(t) && tailOut(t), call.said ? 'Vẫn theo phần DIỄN GIỌNG đã dặn đầu cuộc gọi: chỉ dẫn [...] ngay trước chữ, cảm xúc nối từ câu trước.' : ACTING,
       `Chỉ trả về một khối mã chứa một JSON:\n\`\`\`json\n{ ${JLANG(t)}"voice_state": "", ${askWay(t) ? JWAY + ', ' : ''}"should_send": true, "gate_reason": "ok", "messages": [{ "type": "voice", "voice": { "transcript": "", "tone_hint": "" } }], "hang_up": false, "if_silent": [{ "after_sec": 6, "transcript": "", "tone_hint": "" }]${askTrait(t) ? ', "char_traits": ""' : ''}${hasHello(t) ? '' : ', "hello_lines": ["", "", ""]'} }\n\`\`\`${ASKED(t)}`, !hasHello(t) && HELLO(t), LANG(t)].filter(Boolean).join('\n\n');
     const full = relay(t) || needMemo(t) || askName(t) || askLang(t) || !t.prof || (t.turns || 0) % 10 === 0 || t.lost, same = t.sent === sentKey(t), me = l.filter(m => m.from === 'me' && !miss.some(y => y.id === m.id));
     return [RMARK, full && recent(t), tailOut(t, full), [talk(t, l), myRe(t)].filter(Boolean).join('\n'), me.length > 1 && 'reply_to_msg_id: ' + me.map((m, i) => `u${i + 1} = "${short(m).slice(0, 30)}"`).join('; '),
       `trigger: user_reply. ${ctx(t, !full && same)}`,
-      full ? `${HUMAN(t.name)}\n${SENSE(t)}\n${TALKY}\n${wantOf(l) ? WANT(t, wantOf(l)) + '\n' : ''}${TYPES}\n${(t.prof || {}).voice === 'never' ? '' : ACTING + '\n'}${FOLLOW(t)}` : `${t.name} nhắn lại, vẫn theo đúng luật chống lệch vai, char_profile và các kiểu tin đã thống nhất. Trả về một khối mã JSON như các lượt trước: should_send, gate_reason, delivery_delay_sec, messages (type, text, vi, typing_gap_ms), followups (after_minutes, messages). Tin đầu phải ăn nhập với câu user vừa nhắn và chuyện đang diễn ra, không lặp ý cũ. ${TALKY}`, wantOf(l) ? WANT(t, wantOf(l)) : callTip(t),
+      full ? `${HUMAN(t.name)}\n${SENSE(t)}\n${TALKY}\n${wantOf(l) ? WANT(t, wantOf(l)) + '\n' : RINGASK(t) ? RINGASK(t) + '\n' : ''}${TYPES}\n${(t.prof || {}).voice === 'never' ? '' : ACTING + '\n'}${FOLLOW(t)}` : `${t.name} nhắn lại, vẫn theo đúng luật chống lệch vai, char_profile và các kiểu tin đã thống nhất. Trả về một khối mã JSON như các lượt trước: should_send, gate_reason, delivery_delay_sec, messages (type, text, vi, typing_gap_ms), followups (after_minutes, messages). Tin đầu phải ăn nhập với câu user vừa nhắn và chuyện đang diễn ra, không lặp ý cũ. ${TALKY}`, wantOf(l) ? WANT(t, wantOf(l)) : RINGASK(t) || callTip(t),
       t.ghost && 'Tin hẹn giờ hay followups không có ở trên thì coi như chưa từng gửi.', full ? JOUT(t) : LANG(t)].filter(Boolean).join('\n\n');
   }
   const REASON = { busy_work: 'đang bận việc', sleeping: 'đang ngủ', in_class: 'đang trong giờ học', silenced: 'đang để im lặng', cooldown: 'chưa trả lời', low_proactivity: 'chưa muốn trả lời', unread_cap_reached: 'chưa trả lời' };
@@ -503,7 +530,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
   const picOf = t => t.pic || themePic(t);
   const av = (t, c = '', p = picOf(t)) => (p ? h('img', { class: 'av ' + c, src: p, alt: '' }) : sty(h('span', { class: 'av ' + c, 'aria-hidden': 'true' }, [...(t.name || '?')][0].toUpperCase()), '--a', t.color));
   const sty = (e, k, v) => { e.style.setProperty(k, v); return e; };
-  const go = (v, id = tid) => { view = v; tid = id; ask = ''; sel = ''; quote = null; confirmDel = false; warn = ''; handBad = ''; render(true); };
+  const go = (v, id = tid) => { if (v === 'chat' && id !== tid) moreOf = ''; view = v; tid = id; if (v === 'chat') setTimeout(() => { const t = byId(tid); if (t && isOpen() && view === 'chat') preHello(t); }, 1200); ask = ''; sel = ''; quote = null; confirmDel = false; warn = ''; handBad = ''; render(true); };
   const open = on => { if (on && !isOpen()) keepView(); const shut = !on && isOpen(); app.classList.toggle('open', on); rest(); if (shut) backView(); fab.hidden = on; if (on) { push.hidden = true; float(); fit(); render(true); } drawPill(); };
   const ib = (n, label, f) => h('button', { class: 'ib', 'aria-label': label, title: label, onclick: f }, ico(n));
   const chips = (list, on, f) => h('div', { class: 'chips' }, list.map(([n, v, x]) => h('button', { class: 'chip', 'aria-pressed': String(v === on), onclick: () => f(v) }, x ? `${n} ${x}` : n)));
@@ -584,20 +611,23 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
   const ago = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 6 ? 'Đang hoạt động' : m < 60 ? `Hoạt động ${m} phút trước` : m < 1440 ? `Hoạt động ${Math.round(m / 60)} giờ trước` : `Hoạt động ${Math.round(m / 1440)} ngày trước`; };
   const BIG = /^[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}\s]{1,14}$/u, bars = [6, 11, 16, 9, 14, 19, 12, 7, 15, 10, 17, 8, 12, 6];
   let openTalk = '', playing = '';
-  function bubble(m) {
+  function bubble(m0) {
+    const m = m0.from === 'char' && !m0.t && !m0.k && /[\[【［（(]/.test(m0.text || '') ? { ...m0, text: noTone(m0.text) || m0.text } : m0;
     const tap = () => { if (String(getSelection())) return; if (m.k === 'voice') heard.has(m.id) ? heard.delete(m.id) : heard.add(m.id); sel = sel === m.id ? '' : m.id; render('keep'); };
     if (recalled(m)) return h('div', { class: 'b gone' }, 'Đã thu hồi một tin nhắn');
     const a = m.from === 'char' ? { role: 'button', tabindex: 0, onclick: tap, onkeydown: e => { if (e.key === 'Enter') tap(); } } : {};
     if (m.k === 'photo') return h('div', { class: 'b photo', ...a }, h('i', {}, ico('img', 34, 1.4)), h('span', {}, m.text));
-    if (m.k === 'voice') return h('div', { class: 'b voice' + (playing === m.id ? ' on' : ''), ...a }, h('button', { class: 'pl', 'aria-label': playing === m.id ? 'Dừng' : 'Nghe tin thoại', onclick: e => { e.stopPropagation(); playMsg(m); } }, ico(playing === m.id ? 'pause' : 'play', 19)), h('em', {}, bars.map(x => h('i', { style: `height:${x}px` }))), h('span', {}, m.dur), (m.inc || heard.has(m.id)) && m.text && h('p', {}, bareCue(m.text)));
+    if (m.k === 'voice') return h('div', { class: 'b voice' + (playing === m.id ? ' on' : ''), ...a }, h('button', { class: 'pl', 'aria-label': playing === m.id ? 'Dừng' : 'Nghe tin thoại', onclick: e => { e.stopPropagation(); playMsg(m); } }, ico(playing === m.id ? 'pause' : 'play', 19)), h('em', {}, bars.map(x => h('i', { style: `height:${x}px` }))), h('span', {}, m.dur), (m.inc || heard.has(m.id)) && m.text && h('p', {}, noTone(m.text)));
     const two = m.from === 'char' && (ALIEN.test(m.text) || !VDAU.test(m.text.replace(/[（(][^（()）]*[）)]$/, ''))) && m.text.match(/^([^（()）]+?)\s*[（(]([^（()）]*\p{sc=Latin}{2}[^（()）]*)[）)]$/u);
     return h('div', { class: 'b' + (BIG.test(m.text) ? ' big' : ''), ...a }, two ? [two[1], h('small', { class: 'vi' }, two[2])] : m.text);
   }
+  let moreOf = '';
   function vChat(t) {
-    const j = getJob(), mine = j && j.tid === t.id && j.kind === 'reply', auto = load('auto', true), l = t.msgs.filter(m => m.shown && m.k !== 'react' && m.k !== 'ring' && (!m.inc || (m.k !== 'dial' && m.k !== 'hush' && m.cid === openTalk))), last = l.filter(m => m.from === 'char').pop();
+    const j = getJob(), mine = j && j.tid === t.id && j.kind === 'reply', auto = load('auto', true), l = t.msgs.filter(m => m.shown && m.k !== 'react' && m.k !== 'ring' && (!m.inc || (m.k !== 'dial' && m.k !== 'hush' && m.cid === openTalk))).slice(-(moreOf === t.id ? 9999 : 60)), last = l.filter(m => m.from === 'char').pop();
     if (unread(t)) { edit(t.id, x => x.msgs.forEach(m => { if (m.shown) m.read = true; })); drawBadge(); }
     const st = typing ? 'đang nhập…' : last ? ago(last.at) : 'Chưa nhắn tin nào';
     const box = h('div', { class: 'msgs', 'aria-live': 'polite' }), lastMe = l.map(x => x.from).lastIndexOf('me');
+    if (moreOf !== t.id && l.length === 60) box.append(h('button', { class: 'rec', onclick: () => { moreOf = t.id; render('keep'); } }, 'Xem tin cũ hơn'));
     l.forEach((m, i) => {
       const a = l[i - 1], b = l[i + 1], gap = (x, y) => !x || y.at - x.at > 12e5 || day0(x.at) !== day0(y.at), near = (x, y) => x && y && x.from === y.from && !gap(x, y) && x.k !== 'call' && y.k !== 'call';
       if (gap(a, m)) box.append(h('div', { class: 'day' }, day0(m.at) === day0(Date.now()) ? hm(m.at) : `${dayName(m.at)}, ${hm(m.at)}`));
@@ -624,7 +654,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     return [h('header', { class: 'top' }, ib('back', 'Về danh sách', () => go('list', null)), h('button', { class: 'who', onclick: () => go('info') }, h('span', { class: 'aw' + (typing || (last && Date.now() - last.at < 36e4) ? ' live' : '') }, av(t)), h('span', { style: 'min-width:0' }, h('b', {}, h('span', {}, t.name), ico('pen', 14)), h('small', { class: typing ? 'on' : '' }, st))), ib('phone', `Gọi cho ${t.name}`, () => dial(t.id)), ib('close', 'Đóng', leave)),
       h('div', { class: 'body' }, box),
       ask === 'where' ? h('div', { class: 'ask' }, realPath(t.path) ? `Cuộc chat đang mở không phải của ${t.name}. Gửi tin ở đâu?` : `${t.name} chưa gắn với cuộc chat nào. Dùng cuộc chat đang mở nhé?`, h('div', {}, realPath(t.path) && h('button', { class: 'btn p', onclick: () => { save('goto', { tid: t.id, text: drafts[t.id], ts: Date.now() }); location.href = 'https://aistudio.google.com' + acc() + t.path; } }, `Mở chat của ${t.name}`), h('button', { class: 'btn', onclick: () => { edit(t.id, x => (x.path = path())); ask = ''; reply(t.id); } }, 'Chat đang mở')))
-        : [need && h('div', { class: 'wait' }, !j.stuck && h('button', { onclick: () => { save('auto', true); render('keep'); } }, 'Bật gửi luôn'), j.stuck ? [h('p', {}, j.wall ? (speed() === 'off' ? 'Model đang chọn cần API key hoặc đã hết lượt miễn phí.' : 'Model này đang đòi API key. Có thể bạn đã hết lượt miễn phí hôm nay, hãy chọn model khác.') : 'AI Studio chưa nhận tin.'), h('button', { class: j.wall && speed() !== 'off' ? '' : 'go2', onclick: () => sendAgain(j.wall) }, j.wall && speed() === 'off' ? 'Dùng model miễn phí' : 'Gửi lại'), h('button', { class: j.wall && speed() !== 'off' ? 'go2' : '', onclick: () => open(false) }, j.wall ? 'Chọn model' : 'Xem trang')] : h('button', { class: 'go2', onclick: () => open(false) }, 'Tự bấm Run')),
+        : [need && h('div', { class: 'wait' }, !j.stuck && h('button', { onclick: () => { save('auto', true); render('keep'); } }, 'Bật gửi luôn'), j.stuck ? [h('p', {}, j.wall ? (speed() === 'off' ? 'Model đang chọn cần API key hoặc đã hết lượt miễn phí.' : 'Model này đang đòi API key. Có thể bạn đã hết lượt miễn phí hôm nay, hãy chọn model khác.') : (j.why ? j.why + '.' : 'AI Studio chưa nhận tin.') + ((j.auto || 0) < 6 ? ' Tool đang tự gửi lại.' : '')), h('button', { class: j.wall && speed() !== 'off' ? '' : 'go2', onclick: () => sendAgain(j.wall) }, j.wall && speed() === 'off' ? 'Dùng model miễn phí' : 'Gửi lại'), h('button', { class: j.wall && speed() !== 'off' ? 'go2' : '', onclick: () => open(false) }, j.wall ? 'Chọn model' : 'Xem trang')] : h('button', { class: 'go2', onclick: () => open(false) }, 'Tự bấm Run')),
           quote && quote.tid === t.id && h('div', { class: 'quote' }, h('span', {}, quote.text), ib('close', 'Bỏ trích', () => { quote = null; render('keep'); })), h('div', { class: 'bar' }, ib('nudge', 'Nhờ char nhắn trước', () => hello(t.id)), ta, send)]].flat().filter(Boolean);
   }
   let typedAt = 0;
@@ -662,11 +692,12 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     t = byId(id); if (!busy && !queue({ ...t, msgs: [...t.msgs, m] })) return;
     edit(id, y => y.msgs.push(m)); drafts[id] = ''; quote = null; sel = ''; warn = ''; render(true); drawPill();
   }
+  const coded = x => x.replace(RMARK, `${RMARK}\n\nMã yêu cầu: tin ${uid()}`);
   function queue(t, quiet) {
-    const l = fresh(t), me = l.filter(m => m.from === 'me'), text = replyMsg(t, l); if (!me.length) return false;
+    const l = fresh(t), me = l.filter(m => m.from === 'me'); if (!me.length) return false; const text = coded(replyMsg(t, l));
     if (quiet) { const e = composer(); if (!e || (document.activeElement === e && e.value.trim() && !ours(e.value))) return false; }
     if (!fill(text)) return false;
-    clock = { ask: Date.now(), model: fastOn()?.to || '' }; setJob({ id: uid(), kind: 'reply', tid: t.id, text, key: me[me.length - 1].text, ids: l.map(y => y.id), call: talking(t, l), want: wantOf(l), qm: Object.fromEntries(me.map((m, i) => [`u${i + 1}`, short(m).slice(0, 120)])), ts: Date.now(), n: turnEls().length, path: path() }); return true;
+    clock = { ask: Date.now(), model: fastOn()?.to || '' }; setJob({ id: uid(), kind: 'reply', tid: t.id, text, key: me[me.length - 1].text, ids: l.map(y => y.id), call: talking(t, l), want: wantOf(l), soon: / SẼ TỰ GỌI: /.test(text), qm: Object.fromEntries(me.map((m, i) => [`u${i + 1}`, short(m).slice(0, 120)])), ts: Date.now(), n: turnEls().length, path: path() }); return true;
   }
   /* Char mở lời ngay, tin hiện liền chứ không hẹn giờ */
   function hello(id, ring) {
@@ -676,7 +707,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     if (!fill(text)) return; warn = ''; clock = { ask: Date.now(), model: fastOn()?.to || '' };
     setJob({ id: uid(), kind: 'reply', tid: id, text, key, ids: news.map(m => m.id), hi: true, ring: !!ring, ts: Date.now(), n: turnEls().length, path: path() }); render(true);
   }
-  const forced = (t, j) => (t.prof && (j.ring || j.want) ? { ...t, prof: { ...t.prof, ...(j.ring || j.want === 'ring' ? { call: 'playful' } : j.want === 'voice' ? { voice: 'often' } : {}) } } : t);
+  const forced = (t, j) => (t.prof && (j.ring || j.want || j.soon) ? { ...t, prof: { ...t.prof, ...(j.ring || j.soon || j.want === 'ring' ? { call: 'playful' } : j.want === 'voice' ? { voice: 'often' } : {}) } } : t);
   /* AI được nhờ gọi mà lại viết tin chữ: vẫn đổ chuông, lấy các câu đó làm lời nói đầu */
   const asRing = (j, l) => { if (!j.ring || !l.length || l.some(m => m.k === 'ring')) return l.filter((m, i, a) => !j.ring || m === a.find(y => y.k === 'ring')); const ln = l.filter(m => m.text && (!m.k || m.k === 'voice') && !m.t).map(m => m.text).slice(0, 3); return ln.length ? [{ k: 'ring', text: '', lines: ln, tone: '', rings: 6, gap: 0 }] : l; };
   /* Dịch bù các tin chưa có bản dịch, mỗi lần tối đa 30 tin gần nhất */
@@ -765,7 +796,9 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
   }
   document.addEventListener('pointerdown', x => { if (innerWidth < 960 && x.target.closest && x.target.closest('button') && x.target.closest('button') === panelBtn()) { pin(true); pbAt = 0; } }, { passive: true, capture: true });
   addEventListener('resize', () => { if (innerWidth !== lastW) { lastW = innerWidth; pin(false); } }); let lastW = innerWidth;
-  const fastOn = () => { const f = load('fast', null); return f && f.path === path() ? f : null; };
+  const fastAll = () => { const o = load('fasts', {}), f = load('fast', null); if (f) { save('fast', null); if (f.path && !o[f.path]) { o[f.path] = f; save('fasts', o); } } return o; };
+  const setFast = f => { const o = fastAll(); delete o[path()]; if (f) o[path()] = f; const k = Object.keys(o); while (k.length > 30) delete o[k.shift()]; save('fasts', o); };
+  const fastOn = () => { const o = fastAll(), p = path(); if (!o[p] && realPath(p) && o['/prompts/new_chat'] && turnEls().length) { o[p] = { ...o['/prompts/new_chat'], path: p }; delete o['/prompts/new_chat']; save('fasts', o); } return o[p] || null; };
   /* Trả về true khi còn phải đợi đổi model */
   function goFast() {
     if (swapping) return true; const how = speed(); if (how === 'off' || fastOn()?.how === how || Date.now() < swapBad || writing()) return false;
@@ -773,25 +806,35 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     swapping = (async () => {
       const b = pickBtn(); if (b) first = nameOf(b);
       const got = await useModel(n => { if (!first && n) first = n; return isFast(n, how) ? (n === first ? 1e6 : 1 + verOf(n)) : how === 'lite' && n !== first && isFast(n, 'flash') ? .5 : 0; });
-      if (got) save('fast', { path: path(), how, from: old ? old.from : got === first ? '' : first, to: got }); else { swapBad = Date.now() + 9e5; toast('Không tự đổi được model nhanh, tin vẫn gửi bằng model đang chọn'); }
+      if (got) setFast({ path: path(), how, from: old ? old.from : got === first ? '' : first, to: got }); else { swapBad = Date.now() + 9e5; toast('Không tự đổi được model nhanh, tin vẫn gửi bằng model đang chọn'); }
     })().finally(() => { swapping = null; });
     return true;
   }
   function goBack() {
-    if (swapping) return true; const f = fastOn(); if (!f) return false; if (!f.from) { save('fast', null); return false; } if (writing()) return true;
-    swapping = (async () => { let look = 0; const w = flat(f.from), got = await useModel(n => (!look++ && flat(n) !== flat(f.to) ? 1e6 : flat(n) === w ? 1e6 : flat(n).endsWith(w) || w.endsWith(flat(n)) ? 1 : 0)); if (!got) toast(`Chưa trả lại được model cũ. Bạn chọn lại ${f.from} giúp nhé.`); save('fast', null); })().finally(() => { swapping = null; if (eyeTill) { eyeTill = Date.now() + 1e4; eyeN = 0; setTimeout(lookAgain, 300); } });
+    if (swapping) return true; const f = fastOn(); if (!f) return false; if (!f.from) { setFast(null); return false; } if (writing()) return true;
+    swapping = (async () => { let look = 0; const w = flat(f.from), got = await useModel(n => (!look++ && flat(n) !== flat(f.to) ? 1e6 : flat(n) === w ? 1e6 : flat(n).endsWith(w) || w.endsWith(flat(n)) ? 1 : 0)); if (!got) toast(`Chưa trả lại được model cũ. Bạn chọn lại ${f.from} giúp nhé.`); setFast(null); })().finally(() => { swapping = null; if (eyeTill) { eyeTill = Date.now() + 1e4; eyeN = 0; setTimeout(lookAgain, 300); } });
     return true;
   }
   /* Đóng khung nhắn tin vài giây thì trả lại model để truyện chạy như cũ */
   let leaving = false;
   function leave() {
-    if (leaving) return; const f = fastOn(), t = here(); if (!(narrow() && f && f.from) || call || getJob() || writing() || (t && t.msgs.some(m => m.st === 'wait' || (m.live && !m.shown)))) return open(false);
-    leaving = true; app.classList.add('off'); goBack(); Promise.race([swapping, nap(6000)]).finally(() => { leaving = false; app.classList.remove('off'); open(false); });
+    open(false);
   }
+  /* Model của truyện chỉ trả lại đúng lúc cần: khi bạn bấm Run hay chạy lại cho truyện. Nhờ vậy mở, đóng khung nhắn tin không bị khựng. */
+  let passRun = 0;
+  async function backThen(go) { const f = fastOn(); toast(`Đang trả lại model ${f.from}…`); goBack(); await swapping; await nap(250); passRun = Date.now(); go(); }
+  const forStory = () => { const j = getJob(), f = fastOn(); return !!(f && f.from) && !swapping && Date.now() - passRun > 1500 && !(j && j.kind !== 'story') && !writing(); };
+  document.addEventListener('click', x => {
+    if (!x.isTrusted || !x.target.closest || x.composedPath().includes(host)) return; const b = x.target.closest('button'); if (!b || alien0(b)) return;
+    const run = b === runBtn(), re = !run && b.closest('ms-chat-turn') && (b.classList.contains('rerun-button') || RERUN.test(bname(b))); if ((!run && !re) || !forStory()) return; if (run && !composer()?.value.trim()) return;
+    x.preventDefault(); x.stopImmediatePropagation(); const text = run ? composer().value : ''; backThen(() => { if (run) { const e = composer(); if (e && !e.value.trim()) setBox(e, text); runBtn()?.click(); } else if (b.isConnected) b.click(); });
+  }, true);
+  document.addEventListener('keydown', x => { if (!x.isTrusted || x.key !== 'Enter' || !(x.ctrlKey || x.metaKey) || x.target !== composer() || !forStory() || !x.target.value.trim()) return; x.preventDefault(); x.stopImmediatePropagation(); const text = x.target.value; backThen(() => { const e = composer(); if (e && !e.value.trim()) setBox(e, text); runBtn()?.click(); }); }, true);
+  const alien0 = e => e.closest('[data-lmp],#ggmsg-host');
   let shutAt = 0;
   /* Bạn tự chọn model khác thì theo bạn, không trả lại model cũ nữa */
-  function ownPick() { shutAt = 0; const f = fastOn(); if (!f || pressAt < swapAt) return; const b = pickBtn(), n = b && nameOf(b); if (n && flat(n) !== flat(f.to) && !flat(n).includes(flat(f.to)) && !flat(f.to).includes(flat(n))) save('fast', null); }
-  function restTick() { if (isOpen() || call || getJob() || threads().some(t => t.path === path() && t.msgs.some(m => m.st === 'wait' || (m.live && !m.shown)))) { shutAt = 0; return; } if (!fastOn()) return; if (!shutAt) shutAt = Date.now(); else if (Date.now() - shutAt > 2500 && Date.now() - pressAt > 2500 && !document.hidden) { shutAt = 0; goBack(); } }
+  function ownPick() { shutAt = 0; const f = fastOn(); if (!f || pressAt < swapAt) return; const b = pickBtn(), n = b && nameOf(b); if (n && flat(n) !== flat(f.to) && !flat(n).includes(flat(f.to)) && !flat(f.to).includes(flat(n))) setFast(null); }
+  function restTick() { if (isOpen() || call || getJob() || threads().some(t => t.path === path() && t.msgs.some(m => m.st === 'wait' || (m.live && !m.shown)))) { shutAt = 0; return; } if (!fastOn()) return; if (!shutAt) shutAt = Date.now(); else if (Date.now() - shutAt > 6e5 && Date.now() - pressAt > 6e4 && !document.hidden) { shutAt = 0; goBack(); } }
   /* AI Studio đòi API key (model trả phí hoặc hết lượt miễn phí): không đụng tới key hay thanh toán,
      chỉ đóng bảng đó rồi chuyển sang model miễn phí và gửi lại một lần. */
   const WALL = /\bapi[\s-]?key\b|khóa api|pay per request|upgrade to continue|out of free|paid (tier|project|model)|billing/i;
@@ -801,9 +844,18 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     if (b) b.click(); else { (document.activeElement && d.contains(document.activeElement) ? document.activeElement : d).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true })); const k = [...document.querySelectorAll('.cdk-overlay-backdrop')].filter(seen).pop(); if (k) k.click(); }
     await until(() => !d.isConnected || !seen(d), 1500);
   }
-  function sendAgain(free) {
+  function sendAgain(free, auto = 0) {
     const j = getJob(); if (!j || phase === 'run') return; if (free) { if (speed() === 'off') save('speed', 'lite'); swapBad = 0; }
-    const e = composer(); if (e && bare(e.value) !== bare(j.text) && !fill(j.text)) return; warn = ''; setJob({ ...j, again: 0, poke: false, pressed: 0, tried: false, stuck: false, wall: false, ts: Date.now() }); render('keep');
+    const e = composer(); if (e && bare(e.value) !== bare(j.text) && !fill(j.text)) return; warn = ''; setJob({ ...j, again: 0, poke: 0, pressed: 0, step: 0, stuck: false, wall: false, auto, ts: Date.now() }); render('keep');
+  }
+  /* Lượt của tool nằm ở đâu trong trang. Tìm theo mã riêng từ dưới lên. AI Studio chưa vẽ chữ lượt đó thì
+     nhận ra nhờ: đã bấm Run, ô chat đã được dọn, và có thêm lượt mới. -1 là chưa có. */
+  function sentAt(all, j) {
+    const code = (j.text || '').match(/Mã yêu cầu: ([^\n]{4,40})/)?.[1], k = bare(j.kind === 'plan' ? MARK : j.key || RMARK), e = composer();
+    for (let i = all.length - 1, low = Math.max(0, all.length - 14); i >= low; i--) { if (!isUser(all[i])) continue; const x = all[i].textContent; if (code ? x.includes(code) : i >= j.n && bare(x).includes(k)) return i; }
+    if (!j.pressed || (e && e.value.trim() && ours(e.value))) return -1;
+    for (let i = Math.max(0, all.length - 3); i < all.length; i++) { const t = all[i]; if ((i >= j.n || (j.last && !j.last.includes(t.id) && t.id)) && isUser(t) && glance(t).empty) return i; if (i >= j.n && !isUser(t) && t.textContent.includes('"should_send"')) return i - 1 >= 0 ? i - 1 : i; }
+    return -1;
   }
   let shutting = false;
   function onWall(j) {
@@ -812,29 +864,34 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     return true;
   }
   /* Chỉ khi bạn đã bật "Gửi luôn": mỗi lần bạn bấm gửi thì bấm Run đúng một lần, sau khi bạn ngừng gõ */
+  const halt1 = j => { const why = failText(''); setJob({ ...j, stuck: true, stuckAt: Date.now(), why, ...(why && /rate|verify|block|perm|long/.test(badKind) ? { auto: 9 } : {}) }); render('keep'); };
   function autoRun() {
     const j = getJob(); if (j && j.kind === 'story' && j.path === path() && phase !== 'run' && !j.sw && fastOn()) { goBack(); return; } if (!j || j.redo || j.kind === 'story' || j.path !== path() || phase === 'run' || !load('auto', true)) return;
-    const now = Date.now(), e = composer(), mine = !!e && bare(e.value) === bare(j.text), again = j.again || 0;
-    if (j.stuck) return;
+    const now = Date.now(), e = composer(), mine = !!e && sameText(e.value, j.text), again = j.again || 0;
+    if (j.stuck) { if (!j.wall && (j.auto || 0) < 6 && now - (j.stuckAt || now) > 8000 && e && !writing() && runBtn()) { sendAgain(false, (j.auto || 0) + 1); } return; }
     if (j.pressed) {
       if (onWall(j)) return;
-      if (!j.tried && now - j.pressed > 3500 && mine && !writing()) { setJob({ ...j, tried: true }); for (const y of ['keydown', 'keyup']) e.dispatchEvent(new KeyboardEvent(y, { key: 'Enter', code: 'Enter', keyCode: 13, ctrlKey: true, bubbles: true, cancelable: true })); return; }
-      if (now - j.pressed > 7000 && (mine || (e && !e.value.trim() && !writing() && !turnEls().some(x => isUser(x) && x.textContent.includes(RMARK) && bare(x.textContent).includes(bare(j.key || '')))))) { if (again < 2) { setBox(e, ''); setBox(e, j.text); setJob({ ...j, pressed: 0, tried: false, again: again + 1, ts: now }); } else { setJob({ ...j, stuck: true }); render('keep'); } }
+      const gone = now - j.pressed, step = j.step || 0; if (writing() || sentAt(turnEls(), j) >= 0) return;
+      if (mine) {                                              // chữ còn nằm trong ô: AI Studio chưa nhận lần bấm
+        if (step < 1 && gone > 1800) { setJob({ ...j, step: 1 }); setBox(e, j.text); runBtn()?.click(); }
+        else if (step < 2 && gone > 3800) { setJob({ ...j, step: 2 }); for (const y of ['keydown', 'keyup']) e.dispatchEvent(new KeyboardEvent(y, { key: 'Enter', code: 'Enter', keyCode: 13, ctrlKey: true, bubbles: true, cancelable: true })); }
+        else if (step >= 2 && gone > 6500) { if (again < 3) { setBox(e, ''); setBox(e, j.text); setJob({ ...j, pressed: 0, step: 0, again: again + 1, ts: now }); } else halt1(j); }
+      } else if (e && gone > 40000) { if (!again && !e.value.trim()) { setBox(e, j.text); setJob({ ...j, pressed: 0, step: 0, again: 1, ts: now }); } else halt1(j); }   // ô đã dọn: tin đã đi, chỉ là trang hiện chậm
       return;
     }
     if (swapping || goFast()) return;
     if ((j.kind === 'reply' && (drafts[j.tid] || '').trim() && now - typedAt < 8000) || writing()) return;
-    if (!mine) { /* đổi model xong AI Studio có khi xóa trắng ô chat */ if (e && (!e.value.trim() || ours(e.value)) && now - j.ts > 400 && again < 4) { setBox(e, j.text); setJob({ ...j, again: again + 1, ts: now }); } else if (now - j.ts > 9000) { setJob({ ...j, stuck: true }); render('keep'); } return; }
+    if (!mine) { /* đổi model xong AI Studio có khi xóa trắng ô chat */ if (e && (!e.value.trim() || ours(e.value)) && now - j.ts > 400 && again < 4) { setBox(e, j.text); setJob({ ...j, again: again + 1, ts: now }); } else if (now - j.ts > 20000) halt1(j); return; }
     if (now - j.ts < (j.call ? 100 : speed() === 'off' ? 2200 : 150)) return;
-    const b = runBtn(); if (b) { setJob({ ...j, pressed: now }); clock.run = now; b.click(); } else { if (now - j.ts > 2500 && !j.poke) { setBox(e, j.text); setJob({ ...j, poke: true }); } if (now - j.ts > 9000) { setJob({ ...j, pressed: now, stuck: true }); render('keep'); } }
+    const b = runBtn(); if (b) { setJob({ ...j, pressed: now, step: 0, last: turnEls().slice(-6).map(x => x.id) }); clock.run = now; b.click(); } else { const w = now - j.ts, p = +j.poke || 0; if (w > 2500 * (p + 1) && p < 6) { setBox(e, j.text); setJob({ ...j, poke: p + 1 }); } else if (w > 25000) halt1(j); }
   }
   function dropMine(id, mid) {
     const j = getJob(), t = edit(id, x => (x.msgs = x.msgs.filter(m => m.id !== mid))), left = t.msgs.filter(m => m.st === 'wait');
-    if (j && j.tid === id && j.kind === 'reply') { if (phase === 'run') { /* đã gửi đi rồi */ } else if (!left.length) { unfill(j); setJob(null); } else { const l = fresh(t), text = replyMsg(t, l); if (phase !== 'run' && fill(text)) setJob({ ...j, text, key: left[left.length - 1].text, ids: l.map(m => m.id) }); } }
+    if (j && j.tid === id && j.kind === 'reply') { if (phase === 'run') { /* đã gửi đi rồi */ } else if (!left.length) { unfill(j); setJob(null); } else { const l = fresh(t), text = coded(replyMsg(t, l)); if (phase !== 'run' && fill(text)) setJob({ ...j, text, key: left[left.length - 1].text, ids: l.map(m => m.id) }); } }
     drawPill(); render(true);
   }
   function toStory(t) {
-    const l = [...missed(t), ...fresh(t)].filter((m, i, a) => a.findIndex(y => y.id === m.id) === i).sort((a, b) => a.at - b.at); if (!l.length) return toast('Không có tin nào mới để đưa vào truyện');
+    const l = [...missed(t), ...fresh(t)].filter((m, i, a) => a.findIndex(y => y.id === m.id) === i).sort((a, b) => a.at - b.at); if (!l.length) return toast(t.msgs.some(m => m.shown && m.used) ? 'Truyện này đã biết hết các tin rồi, bạn cứ viết tiếp' : 'Chưa có tin nào để đưa vào truyện');
     if (t.path !== path()) { if (called(t, guess())) bind(t); else return toast(`Hãy mở cuộc chat của ${t.name} trước`); }
     const text = storyMsg(t, l), n = turnEls().length; if (!fill(text)) return;
     setJob({ id: uid(), kind: 'story', tid: t.id, text, ids: l.map(m => m.id), ts: Date.now(), n, path: path() }); open(false);
@@ -843,6 +900,8 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     const c = clock, z = c.done || 0; if (!c.ask || !c.run || !z) return ''; const f = x => (Math.max(0, x) / 1000).toFixed(1).replace('.', ',') + ' giây', a = c.first || z, b = c.msg || z;
     return `Lượt gần nhất${fastOn()?.to ? ` (${fastOn().to})` : ''}: chuẩn bị ${f(c.run - c.ask)}, đợi AI bắt đầu viết ${f(a - c.run)}, viết tin đầu ${f(b - a)}, viết nốt ${f(z - b)}.`;
   }
+  /* Chat dài thì AI phải đọc lại hết trước mỗi câu trả lời */
+  const heavy = () => { const m = [...document.querySelectorAll('ms-toolbar,ms-token-count,.token-count,header,[class*=token]')].map(e => e.textContent.match(/([\d.,]{5,})\s*tokens/i)).find(Boolean), n = m ? +m[1].replace(/\D/g, '') : 0; return n >= 3e4 ? `${Math.round(n / 1000)} nghìn token` : ''; };
   function vInfo(t) {
     const wait = t.msgs.filter(m => !m.shown).length, show = document.documentElement.hasAttribute('data-ggmsg-show');
     const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { const f = file.files[0]; if (f) crop(f).then(p => { edit(t.id, x => (x.pic = p)); render('keep'); }, () => toast('Không đọc được ảnh này')); } });
@@ -853,7 +912,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
         t.pic ? h('button', { class: 'btn', style: 'justify-self:center;margin-top:-8px', onclick: () => { edit(t.id, x => (x.pic = '')); render('keep'); } }, themePic(t) ? 'Dùng ảnh của theme' : 'Bỏ ảnh này') : themePic(t) && h('p', { class: 'hint', style: 'text-align:center;margin-top:-10px' }, 'Ảnh lấy từ theme. Chạm vào ảnh để đổi.'),
         h('div', { class: 'lb' }, 'Màu', h('div', { class: 'sws' }, swatches(t.color, c => { edit(t.id, x => (x.color = c)); render('keep'); }))),
         slowNote() && h('p', { class: 'hint' }, slowNote()),
-        h('div', { class: 'card' }, item('Gửi luôn, không cần bấm Run', () => { save('auto', !load('auto', true)); render('keep'); }, load('auto', true) ? 'Đang bật' : 'Đang tắt'), item('Model khi nhắn và gọi', () => { const k = Object.keys(SPEED); save('speed', k[(k.indexOf(speed()) + 1) % k.length]); swapBad = 0; render('keep'); }, SPEED[speed()]), item('Tính cách khi nhắn tin', () => { winDraft = null; go('prof'); }), item('Đưa tin nhắn vào truyện', () => toStory(t)), item('Thêm tin viết sẵn', () => go('hand')), item('Tiếng khi nhắn và gọi', () => { const k = ['', ...Object.keys(TONGUE)], v = k[(k.indexOf(t.lang || '') + 1) % k.length]; edit(t.id, x => { x.lang = v; if (!v) { x.langAI = ''; x.langChk = false; } }); render('keep'); }, t.lang ? TONGUE[t.lang][0] : `Tự động${tongue(t) ? ', ' + TONGUE[tongue(t)][0].toLowerCase() : ''}`), item(`Nhờ ${t.name} gọi cho mình`, () => { go('chat'); hello(t.id, true); }), item('Chọn giọng', () => pickVoice(t)), item('Chuông và rung khi có cuộc gọi', () => { save('bell', !load('bell', true)); render('keep'); }, load('bell', true) ? 'Đang bật' : 'Đang tắt'),
+        h('div', { class: 'card' }, item('Gửi luôn, không cần bấm Run', () => { save('auto', !load('auto', true)); render('keep'); }, load('auto', true) ? 'Đang bật' : 'Đang tắt'), item('Model khi nhắn và gọi', () => { const k = Object.keys(SPEED); save('speed', k[(k.indexOf(speed()) + 1) % k.length]); swapBad = 0; render('keep'); }, SPEED[speed()]), item('Tính cách khi nhắn tin', () => { winDraft = null; go('prof'); }), path() !== '/prompts/new_chat' && item('Nhắn ở chat trống cho nhanh', () => { if (!(t.memo || t.prof)) return toast(`Nhắn với ${t.name} ít nhất một tin trong chat này trước, để tool ghi hồ sơ`); if (getJob()) return toast('Đợi char trả lời xong đã nhé'); save('land', { tid: t.id, ts: Date.now() }); location.href = 'https://aistudio.google.com' + acc() + '/prompts/new_chat'; }, heavy() ? `Chat này ${heavy()}` : ''), t.path !== path() && realPath(t.path) && item('Về chat truyện', () => { location.href = 'https://aistudio.google.com' + acc() + t.path; }), item('Đưa tin nhắn vào truyện', () => toStory(t)), item('Thêm tin viết sẵn', () => go('hand')), item('Tiếng khi nhắn và gọi', () => { const k = ['', ...Object.keys(TONGUE)], v = k[(k.indexOf(t.lang || '') + 1) % k.length]; edit(t.id, x => { x.lang = v; if (!v) { x.langAI = ''; x.langChk = false; } }); render('keep'); }, t.lang ? TONGUE[t.lang][0] : `Tự động${tongue(t) ? ', ' + TONGUE[tongue(t)][0].toLowerCase() : ''}`), item(`${t.name} tự gọi cho mình`, () => { const k = Object.keys(RINGS); edit(t.id, x => (x.ringMy = k[(k.indexOf(t.ringMy || '') + 1) % k.length])); render('keep'); }, RINGS[t.ringMy || '']), item(`Nhờ ${t.name} gọi cho mình ngay`, () => { go('chat'); hello(t.id, true); }), item('Chọn giọng', () => pickVoice(t)), item('Chuông và rung khi có cuộc gọi', () => { save('bell', !load('bell', true)); render('keep'); }, load('bell', true) ? 'Đang bật' : 'Đang tắt'),
           t.path !== path() && item('Gắn với cuộc chat đang mở', () => { edit(t.id, x => (x.path = path())); toast('Đã gắn'); render('keep'); }),
           fastOn()?.from && item('Trả lại model của truyện', () => { goBack(); open(false); }, fastOn().from), item('Đoạn nhắn riêng trong AI Studio', () => { document.documentElement.toggleAttribute('data-ggmsg-show'); render('keep'); }, show ? 'Đang hiện' : 'Đang che'),
           wait > 0 && item('Bỏ các tin chưa tới giờ', () => { edit(t.id, x => (x.msgs = x.msgs.filter(m => m.shown))); render('keep'); }, `${wait} tin`),
@@ -913,8 +972,8 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
   const canSay = () => document.documentElement.hasAttribute('data-ggdoc'), send2 = (n, o) => document.dispatchEvent(new CustomEvent('ggdoc:' + n, { detail: JSON.stringify(o) }));
   let voiceJob = null;                                             // { id, on(st, i, msg) }
   document.addEventListener('ggdoc:state', e => { let o; try { o = JSON.parse(e.detail); } catch { return; } if (!voiceJob || !o || o.id !== voiceJob.id) return; const f = voiceJob; f.heard = true; if (/done|stop|error/.test(o.st)) voiceJob = null; f.on(o.st, +o.i || 0, str(o.msg, 200)); });
-  const outWay = (t, tel) => { const w = wayOf(t); return { pace: w.pace, pitch: w.pitch, volume: w.volume, state: tel && call && call.tid === t.id ? call.state || '' : '' }; };
-  function speakOut(t, items, tel, on) { tellWho(t); const id = uid(), v = { id, on }; const old = voiceJob; voiceJob = v; if (old) old.on('stop', 0, ''); send2('say', { id, name: t.name, path: t.path, tel, way: outWay(t, tel), items: items.map(m => ({ text: m.text, tone: m.tone })) }); setTimeout(() => { if (voiceJob === v && !v.heard) { voiceJob = null; on('error', 0, 'Đọc Thoại chưa phản hồi. Hãy tải lại trang.'); } }, 2500); }
+  const outWay = (t, tel) => { const w = wayOf(t); return { pace: w.pace, pitch: w.pitch, mine: !!(t.wayMy || {}).pitch, volume: w.volume, state: tel && call && call.tid === t.id ? call.state || '' : '' }; };
+  function speakOut(t, items, tel, on, sid) { tellWho(t); const id = sid || uid(), v = { id, on }; const old = voiceJob; voiceJob = v; if (old) old.on('stop', 0, ''); send2('say', { id, name: t.name, path: t.path, tel, way: outWay(t, tel), items: items.map(m => ({ text: m.text, tone: m.tone })) }); setTimeout(() => { if (voiceJob === v && !v.heard) { voiceJob = null; on('error', 0, 'Đọc Thoại chưa phản hồi. Hãy tải lại trang.'); } }, 2500); }
   function hush() { const v = voiceJob; voiceJob = null; if (v) { send2('stop', {}); v.on('stop', 0, ''); } }
   function playMsg(m) {
     if (playing === m.id) return hush(); const t = byId(tid); if (!t || !m.text) return; if (call) return toast('Đang trong cuộc gọi');
@@ -942,7 +1001,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     if (lost.length) notify(t, [miss({ ...l[0] })]);
     if (live) { hush(); beginCall(t, 'ring', { mid: m.id, open: m.lines || [], tone: m.tone, state: m.state || '', until: now + (m.rings || 5) * 5000, by: 'char' }); bell(true); if (t.path === path() && load('auto', true) && !getJob()) goFast(); }
   }
-  function beginCall(t, st, o) { call = { tid: t.id, cid: uid(), st, at: Date.now(), lines: [], q: [], mute: false, ...o }; host.style.setProperty('--c', t.color); push.hidden = true; float(); fit(); drawCall(true); }
+  function beginCall(t, st, o) { setTimeout(rest, 0); call = { tid: t.id, cid: uid(), st, at: Date.now(), lines: [], q: [], mute: false, ...o }; host.style.setProperty('--c', t.color); push.hidden = true; float(); fit(); drawCall(true); }
   function connect() { const t = byId(call.tid); bell(false); call.st = 'on'; call.start = Date.now(); edit(t.id, x => (x.oncall = { cid: call.cid, start: call.start, by: call.by })); }
   function answer() {
     const c = call, t = byId(c.tid); connect(); const ln = c.open.map((text, i) => ({ id: uid(), at: Date.now() + i, from: 'char', k: 'voice', dur: `0:${p2(Math.min(59, Math.max(2, Math.round(bareCue(text).length / 12))))}`, text, tone: c.tone, shown: true, read: true, inc: true, cid: c.cid }));
@@ -960,7 +1019,9 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
   }
   /* Báo tính cách cho Tool Voice Char để giọng diễn đúng kiểu người, khỏi phải mở System instructions */
   const told = {}; function tellWho(t) { const x = t.traits || t.style; if (!x || told[t.id] === x + t.name || !canSay()) return; told[t.id] = x + t.name; send2('who', { name: t.name, path: t.path, text: `Tính cách: ${x}` }); }
-  function keepHello(id, o) { const l = arr(o.hello_lines).map(y => clean(str(y, 90))).filter(y => y && !META.test(y) && !offTongue(tongue(byId(id)), y)).slice(0, 4); if (l.length) edit(id, y => { y.hello = l; }); }
+  /* Chọn sẵn câu bắt máy và tạo sẵn giọng ngay khi mở khung chat, để gọi là nghe được liền */
+  const nextHi = {}; function preHello(t) { if (nextHi[t.id] || busyAt(t, Date.now())) return; const x = nextHi[t.id] = helloOf(t); tellWho(t); if (canSay()) send2('warm', { name: t.name, path: t.path, way: outWay(t, true), items: [{ text: x }] }); }
+  function keepHello(id, o) { const l = arr(o.hello_lines).map(y => clean(str(y, 90))).filter(y => y && !META.test(y) && !offTongue(tongue(byId(id)), y)).slice(0, 4); if (l.length) { edit(id, y => { y.hello = l; }); delete nextHi[id]; } }
   function pickUp() {
     const c = call; if (!c || c.st !== 'dial' || !c.hello) return; connect(); const m = { id: uid(), at: Date.now(), from: 'char', k: 'voice', dur: '0:02', text: c.hello, tone: '', shown: true, read: true, used: true, inc: true, cid: c.cid };
     edit(c.tid, x => x.msgs.push(m)); drawCall(true); utterAll([m]);
@@ -969,11 +1030,11 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     let t = byId(id); if (!t || call) return; if (!atChat(t, { dial: true })) return; t = byId(id);
     if (!load('auto', true)) return toast('Bật "Gửi luôn, không cần bấm Run" trong phần thông tin của char để gọi điện');
     if (getJob() || writing()) return toast(`Đợi ${t.name} trả lời xong đã nhé`);
-    hush(); const hello = busyAt(t, Date.now()) ? '' : helloOf(t); beginCall(t, 'dial', { by: 'me', hello }); if (!sayMe('gọi điện tới', 'dial')) { call = null; callEl.hidden = true; return; } bell(true); drawCall();
-    if (hello) { const c = call; tellWho(t); if (canSay()) send2('warm', { name: t.name, path: t.path, way: outWay(t, true), items: [{ text: hello }] }); setTimeout(() => { if (call === c) pickUp(); }, 1500 + Math.random() * 1100); }
+    hush(); preHello(t); const hello = busyAt(t, Date.now()) ? '' : nextHi[t.id] || helloOf(t); delete nextHi[t.id]; beginCall(t, 'dial', { by: 'me', hello }); if (!sayMe('gọi điện tới', 'dial')) { call = null; callEl.hidden = true; return; } bell(true); drawCall();
+    if (hello) { const c = call; tellWho(t); if (canSay()) send2('warm', { name: t.name, path: t.path, way: outWay(t, true), items: [{ text: hello }] }); setTimeout(() => { if (call === c) pickUp(); }, 1300 + Math.random() * 700); }
   }
   function sayMe(text, k) {
-    const c = call, t = byId(c.tid), m = { id: uid(), at: Date.now(), from: 'me', st: 'wait', shown: true, read: true, text, inc: true, cid: c.cid, ...(k ? { k } : {}) }, busy = getJob() || writing();
+    const c = call, t = byId(c.tid); if (k !== 'dial') c.said = (c.told || 0) > 0 && !relay(t); c.told = (c.told || 0) + 1; const m = { id: uid(), at: Date.now(), from: 'me', st: 'wait', shown: true, read: true, text, inc: true, cid: c.cid, ...(k ? { k } : {}) }, busy = getJob() || writing();
     if (!busy && !queue({ ...t, msgs: [...t.msgs, m] })) return false; edit(t.id, x => x.msgs.push(m)); return true;
   }
   function callAnswer(t, o, plainL, j = {}) {
@@ -982,7 +1043,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     let l = (plainL || arr(o.messages).slice(j.got || 0).map(m => readMsg(t, m))).filter(m => m && m.text && (!m.k || m.k === 'voice') && !META.test(m.text)).slice(0, 6); if (o.should_send === false) l = [];
     if (c.st === 'dial' && c.hello) pickUp(); takeTongue(t.id, o); keepHello(t.id, o);
     if (c.st === 'dial') { if (!l.length) { const why = REASON[o.gate_reason]; edit(t.id, x => { x.msgs = x.msgs.filter(m => m.cid !== c.cid); x.msgs.push({ id: uid(), at: Date.now(), from: 'char', k: 'call', none: true, shown: true, read: true, used: true }); }); bell(false); call = null; callEl.hidden = true; toast(`${t.name} không bắt máy${why ? ', ' + why : ''}`); view = 'chat'; tid = t.id; if (isOpen()) render(true); else open(true); return; } connect(); }
-    c.bye = o.hang_up === true; if (typeof o.voice_state === 'string') c.state = o.voice_state.slice(0, 80); c.sil = c.bye ? [] : readSil(byId(t.id), o); c.idle = 0; if (!l.length) { if (!c.talk && c.bye) hangUp('char'); return drawCall(); } callSay(t, l);
+    c.bye = o.hang_up === true && byeOk(c, [...arr(o.messages).map(m => str(((m || {}).voice || {}).transcript || (m || {}).text, 500)), ...l]); if (typeof o.voice_state === 'string') c.state = o.voice_state.slice(0, 80); c.sil = c.bye ? [] : readSil(byId(t.id), o); c.idle = 0; if (!l.length) { if (!c.talk && c.bye) mayBye(c); return drawCall(); } callSay(t, l);
   }
   function callSay(t, l) {
     const c = call; l = l.filter(m => m.text && (!m.k || m.k === 'voice')); if (!l.length) return; if (c.st === 'dial') { if (c.hello) pickUp(); else connect(); }
@@ -990,16 +1051,22 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     edit(t.id, x => x.msgs.push(...ln)); drawCall(); utterAll(ln);
   }
   /* Nói lần lượt. Không có Đọc Thoại hoặc đang tắt tiếng thì hiện chữ theo nhịp nói. */
-  function utterAll(ln) {
-    const c = call; if (!c) return; if (c.talk) { c.q.push(...ln); return; } if (!ln.length) { if (c.bye) hangUp('char'); return; }
-    c.talk = true; let shownN = 0; const t = byId(c.tid), show = i => { while (shownN <= i && shownN < ln.length) c.lines.push({ text: ln[shownN++].text }); drawCall(); };
-    const over = () => { if (call !== c || !c.talk) return; c.talk = false; show(ln.length - 1); const q = c.q.splice(0); if (q.length) return utterAll(q); if (c.bye) setTimeout(() => { if (call === c) hangUp('char'); }, 900); drawCall(); };
+  /* Chỉ cúp khi hai bên thật sự chào nhau. AI đặt hang_up nhầm thì bỏ qua. */
+  const FAREWELL = /再见|拜拜|挂了|先挂|晚安|回头聊|じゃあね|またね|切るね|おやすみ|끊을|잘 자|안녕히|пока(?!\p{L})|до свидан|спокойной|au revoir|bonne nuit|(?<!\p{L})(?:bye|goodbye|good night|gotta go|hang up|tạm biệt|cúp(?: máy)?|ngủ ngon|gác máy|gặp sau|nói sau nhé|thôi nhé|vậy nhé|ngủ đi)(?!\p{L})/iu;
+  const byeOk = (c, l) => { const me = [...c.lines].reverse().find(x => x.me)?.text || ''; return FAREWELL.test(me) || FAREWELL.test(l.slice(-2).map(x => x.text || x).join(' ')) || FAREWELL.test(c.lines.slice(-2).filter(x => !x.me).map(x => x.text).join(' ')); };
+  const mayBye = c => { if (call !== c || !c.bye) return; if (c.talk || getJob()?.call || callEl.querySelector('textarea')?.value.trim() || c.q.length) { setTimeout(() => mayBye(c), 1200); return; } hangUp('char'); };
+  /* Câu tới trong lúc char đang nói: xin giọng ngay để đọc nối liền, không đợi câu trước xong mới xin */
+  function lineUp(c, ln) { const t = byId(c.tid), sid = uid(); c.q.push({ ln, sid }); if (t && canSay() && !c.mute) { tellWho(t); send2('warm', { id: sid, tel: true, name: t.name, path: t.path, way: outWay(t, true), items: ln.map(m => ({ text: m.text, tone: m.tone })) }); } }
+  function utterAll(ln, sid) {
+    const c = call; if (!c) return; if (c.talk) { lineUp(c, ln); return; } if (!ln.length) { if (c.bye) mayBye(c); return; }
+    c.talk = true; c.wait = true; let shownN = 0; const t = byId(c.tid), show = i => { c.wait = false; while (shownN <= i && shownN < ln.length) c.lines.push({ text: ln[shownN++].text }); drawCall(); };
+    const over = () => { if (call !== c || !c.talk) return; c.talk = false; show(ln.length - 1); const q = c.q.shift(); if (q) return utterAll(q.ln, q.sid); if (c.bye) setTimeout(() => mayBye(c), 1800); drawCall(); };
     const byText = () => { const step = () => { if (call !== c || !c.talk) return; if (shownN >= ln.length) return over(); show(shownN); setTimeout(step, Math.min(6000, 1100 + bareCue(ln[shownN - 1].text).length * 65)); }; step(); };
-    if (!canSay() || c.mute) return byText(); drawCall();
-    speakOut(t, ln, true, (st, i, msg) => { if (call !== c) return; if (msg) toast(msg); if (st === 'play') show(i); else if (st === 'error') byText(); else if (st === 'done' || st === 'stop') over(); });
+    if (!canSay() || c.mute) return byText(); drawCall(); setTimeout(() => { if (call === c && c.talk && !shownN) show(0); }, 7000);
+    speakOut(t, ln, true, (st, i, msg) => { if (call !== c) return; if (msg) toast(msg); if (st === 'play') show(i); else if (st === 'error') byText(); else if (st === 'done' || st === 'stop') over(); }, sid);
   }
   function hangUp(who) {
-    const c = call; if (!c) return; const t = byId(c.tid), now = Date.now(); bell(false); call = null; hush(); callEl.hidden = true; const j = getJob(); if (j && j.call && phase !== 'run') { unfill(j); setJob(null); }
+    const c = call; if (!c) return; const t = byId(c.tid), now = Date.now(); bell(false); call = null; hush(); callEl.hidden = true; rest(); if (c.state) edit(c.tid, x => (x.states = [...arr(x.states).filter(y => y !== c.state), c.state].slice(-8))); const j = getJob(); if (j && j.call && phase !== 'run') { unfill(j); setJob(null); }
     if (t) edit(t.id, x => {
       delete x.oncall; if (c.st === 'ring') { const m = x.msgs.find(y => y.id === c.mid); if (m) miss(m, { at: now, no: who === 'me', read: who === 'me' }); return; }
       if (c.st === 'dial') { x.msgs = x.msgs.filter(m => m.cid !== c.cid); return; }
@@ -1012,7 +1079,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     const c = call; if (!c) { callEl.hidden = true; return; } const t = byId(c.tid); if (!t) { call = null; return; }
     if (fresh) {
       const b = (cls, ic, n, f) => h('button', { class: cls, onclick: f }, h('i', {}, ico(ic, 26)), n), stt = h('p', { class: 'stt', role: 'status' }), cap = h('div', { class: 'cap', 'aria-live': 'polite' }), far = !(t.path === path() || relay(t)) || !load('auto', true);
-      const ta = h('textarea', { rows: 1, placeholder: far ? `Mở cuộc chat của ${t.name} để nói tiếp` : 'Gõ lời bạn nói', 'aria-label': 'Lời bạn nói', disabled: far, onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go1(); } } }), go1 = () => { const x = ta.value.trim(); if (!x || !call || call.st !== 'on') return; call.sil = []; call.push = 0; call.idle = 0; if (!sayMe(x)) return; call.lines.push({ me: true, text: x }); ta.value = ''; drawCall(); };
+      const ta = h('textarea', { rows: 1, placeholder: far ? `Mở cuộc chat của ${t.name} để nói tiếp` : 'Gõ lời bạn nói', 'aria-label': 'Lời bạn nói', disabled: far, onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go1(); } } }), go1 = () => { const x = ta.value.trim(); if (!x || !call || call.st !== 'on') return; call.sil = []; call.push = 0; call.idle = 0; call.bye = false; if (!sayMe(x)) return; call.lines.push({ me: true, text: x }); ta.value = ''; drawCall(); };
       callIn = { stt, cap, n: 0, st: c.st }; callEl.replaceChildren(...[h('div', { class: 'face' }, av(t, 'xl')), h('h2', {}, t.name), stt, cap,
         c.st === 'on' && h('div', { class: 'bar' }, ta, h('button', { class: 'go', 'aria-label': 'Nói', disabled: far, onclick: go1 }, ico('send', 22, 2.4))),
         h('div', { class: 'ctl' }, c.st === 'ring' ? [b('no', 'phone', 'Từ chối', () => hangUp('me')), b('yes', 'phone', 'Nghe', answer)] : [c.st === 'on' && canSay() && b('snd', c.mute ? 'mute' : 'vol', c.mute ? 'Bật tiếng' : 'Tắt tiếng', () => { c.mute = !c.mute; if (c.mute) hush(); drawCall(true); }), b('no', 'phone', 'Kết thúc', () => hangUp('me'))])].filter(Boolean)); callEl.hidden = false;
@@ -1020,7 +1087,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     if (callIn.st !== c.st) return drawCall(true);
     callEl.dataset.s = c.st; callEl.classList.toggle('spk', !!c.talk && c.st === 'on'); const wait = getJob()?.call || t.msgs.some(m => m.inc && m.st === 'wait');
     const s = warn && c.st !== 'ring' ? warn : c.st === 'ring' ? 'Đang gọi cho bạn' : c.st === 'dial' ? 'Đang gọi…' : lenOf(Date.now() - c.start) + (c.talk ? '' : wait ? `, ${t.name} đang nghe` : ''); if (callIn.stt.textContent !== s) callIn.stt.textContent = s;
-    const add = c.lines.slice(callIn.n); callIn.n = c.lines.length; for (const x of add) { const m = !x.me && x.text.match(/^(.*?)\s*[（(]([^（()）]*)[）)]\s*$/), y = (m && m[1] ? m[1] : x.text).replace(/\[[^\]]*\]\s*/g, ''); callIn.cap.append(h('p', { class: x.me ? 'u' : 'c' }, y, m && m[1] && h('small', {}, m[2]))); } if (add.length) callIn.cap.scrollTop = callIn.cap.scrollHeight;
+    const add = c.lines.slice(callIn.n); callIn.n = c.lines.length; for (const x of add) { const tx = x.me ? x.text : noTone(x.text), m = !x.me && tx.match(/^(.*?)\s*[（(]([^（()）]*)[）)]\s*$/), y = m && m[1] ? m[1] : tx; callIn.cap.append(h('p', { class: x.me ? 'u' : 'c' }, y, m && m[1] && h('small', {}, m[2]))); } { const on = c.st === 'on' && c.talk && c.wait, d = callIn.dots; if (on && !d) callIn.cap.append(callIn.dots = h('p', { class: 'c dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'))); else if (!on && d) { d.remove(); callIn.dots = null; } else if (on && add.length) callIn.cap.append(d); } if (add.length || callIn.dots) callIn.cap.scrollTop = callIn.cap.scrollHeight;
     if (bad && c.st !== 'ring' && !callEl.querySelector('.rt')) callIn.stt.after(h('button', { class: 'btn rt', onclick: e => { e.currentTarget.remove(); again(); } }, 'Thử lại')); else if (!bad) callEl.querySelector('.rt')?.remove();
   }
   /* Char nói thêm khi bạn im: người nói nhiều thì nói luôn, người khác đợi, thấy bạn đang gõ thì nhường */
@@ -1030,7 +1097,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     if (next) { if (gone < next.after) return; c.sil.shift(); c.idle = 0; const m = { id: uid(), at: now, from: 'char', k: 'voice', dur: `0:${p2(Math.min(59, Math.max(2, Math.round(bareCue(next.text).length / 12))))}`, text: next.text, tone: next.tone, shown: true, read: true, inc: true, cid: c.cid }; edit(t.id, x => x.msgs.push(m)); utterAll([m]); return; }
     if (chat && (c.push || 0) < 4 && gone > 1800 && load('auto', true) && (t.path === path() || relay(t))) { c.push = (c.push || 0) + 1; c.idle = 0; sayMe('user im lặng', 'hush'); }
   }
-  const readSil = (t, o) => arr(o.if_silent).slice(0, 3).map(y => ({ after: Math.min(20, Math.max(.6, +(y || {}).after_sec || 7)) * 1000, text: mend(t, tongue(t), clean(str((y || {}).transcript, 500))), tone: str((y || {}).tone_hint, 120) })).filter(y => y.text && !META.test(y.text));
+  const readSil = (t, o) => arr(o.if_silent).slice(0, 3).map(y => ({ after: Math.min(20, Math.max(.6, +(y || {}).after_sec || 7)) * 1000, text: cleanTr(mend(t, tongue(t), clean(str((y || {}).transcript, 500)))), tone: str((y || {}).tone_hint, 120) })).filter(y => y.text && !META.test(y.text));
   function callTick() {
     const c = call; if (!c) return; if (!byId(c.tid)) { bell(false); call = null; callEl.hidden = true; return; }
     if (c.st === 'ring' && Date.now() > c.until) return hangUp('');
@@ -1078,12 +1145,11 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
   /* Phần truyện đang thấy trên màn hình có đủ để đọc không */
   const enough = (l, [a, b]) => { let n = 0, all = 0; for (const t of l) { const q = t.getBoundingClientRect(), v = Math.min(q.bottom, b) - Math.max(q.top, a); all += q.height; if (v > 24 && textOf(t)) n += v; } return n >= Math.min((b - a) * .35, all * .8); };
   function keepView() { const b = band(), t = tales().find(x => inBand(x, b) && textOf(x)); spot = t ? { el: t, id: t.id, top: t.getBoundingClientRect().top, path: path() } : spot && spot.path === path() ? spot : null; }
-  function backView() { eyeTill = Date.now() + 2e4; eyeN = 0; eyeBack = true; setTimeout(() => { trimBlank(); lookAgain(); }, 80); }
+  function backView() { fillTale(); eyeTill = Date.now() + 2e4; eyeN = 0; eyeBack = !enough(tales().filter(x => x.getClientRects().length), band()) || !!(spot && spot.path === path() && (!spot.el.isConnected || Math.abs(spot.el.getBoundingClientRect().top - spot.top) > 40)); setTimeout(() => { trimBlank(); lookAgain(); }, 80); }
   function lookAgain() {
     if (isOpen() || call || swapping || document.hidden || Date.now() > eyeTill || eyeN > 9 || writing() || !document.querySelector('ms-chat-turn[data-ggmsg]') || document.documentElement.hasAttribute('data-ggmsg-show')) return;
     const every = tales(), l = every.filter(x => x.getClientRects().length); if (!every.length) return;
-    /* Theme ẩn bớt tin cũ và đếm cả lượt nhắn riêng: đoạn truyện bị ẩn hết thì bấm "hiện thêm" của theme */
-    if (l.filter(x => !isUser(x)).length < 1) { const m = [...document.querySelectorAll('.lmp-older button')].find(x => /thêm/i.test(x.textContent)) || document.querySelector('.lmp-older button'); eyeN++; if (m) { m.click(); setTimeout(lookAgain, 400); } return; }
+    if (!l.length) { eyeN++; fillTale(); return; }
     const b = band(); if (!eyeBack && enough(l, b)) return;
     const e = scroller(), at = spot && spot.path === path() && (spot.el.isConnected ? spot.el : spot.id && document.getElementById(spot.id)), t = at && l.includes(at) && eyeN < 4 ? at : l[l.length - 1], q = t.getBoundingClientRect();
     /* Về chỗ cũ; không có chỗ cũ thì cho cuối đoạn truyện nằm ngay trên ô nhập */
@@ -1093,13 +1159,10 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
   /* Theme chỉ giữ vài lượt cuối và đếm cả lượt nhắn riêng đang ẩn, nên có lúc cả màn hình không còn đoạn truyện nào.
      Lúc nào cũng canh: thiếu truyện thì bấm "hiện thêm" của theme, đang trắng thì đưa về cuối truyện. */
   let fillAt = 0, fillN = 0, fillPath = '';
+  let taleOn = [];
   function fillTale() {
-    if (isOpen() || call || document.hidden || writing() || !document.documentElement.hasAttribute('data-ggmsg-rest') || document.documentElement.hasAttribute('data-ggmsg-show') || !document.querySelector('ms-chat-turn[data-ggmsg]')) return;
-    const seen = () => { const o = [], l = turnEls(); for (let i = l.length - 1; i >= 0 && o.length < 2; i--) if (!l[i].hasAttribute('data-ggmsg') && l[i].getClientRects().length && !isUser(l[i])) o.unshift(l[i]); return o; }, had = seen().length; if (had >= 2) { fillN = 0; return; }
-    if (fillPath !== path()) { fillPath = path(); fillN = 0; } if (fillN > 40 || Date.now() - fillAt < 200) return;
-    const bar = [...document.querySelectorAll('.lmp-older button')].find(x => !x.hidden && /hiện thêm/i.test(x.textContent)); if (!bar) return;
-    fillAt = Date.now(); fillN++; bar.click(); const l = seen(); if (l.length < 2) setTimeout(fillTale, 220);
-    if (!had) wiped = Date.now(); if (l.length && Date.now() - wiped < 1500) toEnd(l[l.length - 1]);
+    const go = document.querySelector('ms-chat-turn[data-ggmsg]') && !document.documentElement.hasAttribute('data-ggmsg-show'), l = []; if (go) { const a = turnEls(); for (let i = a.length - 1; i >= 0 && l.length < 6; i--) if (!a[i].hasAttribute('data-ggmsg')) l.push(a[i]); }
+    if (l.length === taleOn.length && l.every((x, i) => x === taleOn[i])) return; for (const x of taleOn) if (!l.includes(x)) x.removeAttribute('data-ggtale'); for (const x of l) x.setAttribute('data-ggtale', ''); taleOn = l;
   }
   let wiped = 0;
   function toEnd(z) { const go = () => { if (!z.isConnected || finger) return; const e = scroller(), b = band(); e.scrollTop += z.getBoundingClientRect().bottom - b[1] + 12; }; go(); setTimeout(go, 150); setTimeout(go, 500); }
@@ -1129,7 +1192,16 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
   }
   function saveSpots(l, on) { const ix = []; l.forEach((t, i) => { if (on.has(t) || (spots && spotOk >= 0 && l.length >= spots.n && spots.l.has(i))) ix.push(i); }); const all = load('hix', {}), o = all[path()]; if (!ix.length || (o && o.n === l.length && o.l.length === ix.length)) return; delete all[path()]; const ks = Object.keys(all); while (ks.length > 29) delete all[ks.shift()]; all[path()] = { n: l.length, l: ix.slice(-600) }; save('hix', all); }
   /* Nhắn xong, đóng khung là đoạn nhắn riêng biến hẳn khỏi trang. Đang đợi char trả lời thì để lại một dòng, vì AI Studio chỉ vẽ chữ của lượt đang thấy. */
-  function rest() { const j = getJob(), on = !isOpen() && !call && !(j && j.path === path()), d = document.documentElement; if (d.hasAttribute('data-ggmsg-rest') !== on) d.toggleAttribute('data-ggmsg-rest', on); }
+  let veiled = false, veilT = 0, lids = [];
+  /* Khung nhắn tin hay cuộc gọi che kín màn hình: bật cờ "đang bận" sẵn có của theme để nó nghỉ, và tắt các lớp trang trí phía sau */
+  function veil() {
+    const on = !!call || (isOpen() && narrow() && (veiled || !!getJob())); if (on === veiled) { if (veilT && !on) { clearTimeout(veilT); veilT = 0; } return; } if (on) { if (!veilT) veilT = setTimeout(() => { veilT = 0; if (((isOpen() && narrow()) || call) && !veiled) { veiled = true; lay(true); } }, 420); return; } veiled = false; lay(false);
+  }
+  function lay(on) {
+    const d = document.documentElement; if (on) { if (!document.querySelector('[data-lmp]')) return; if (!d.hasAttribute('data-lmp-prune')) { d.setAttribute('data-lmp-prune', ''); d.setAttribute('data-ggprune', ''); } lids = [...document.body.children].filter(e => e !== host && e.hasAttribute('data-lmp') && !/^(STYLE|SCRIPT|LINK)$/.test(e.tagName) && getComputedStyle(e).position === 'fixed'); for (const e of lids) e.setAttribute('data-ggveil', ''); }
+    else { for (const e of lids) e.removeAttribute('data-ggveil'); lids = []; if (d.hasAttribute('data-ggprune')) { d.removeAttribute('data-ggprune'); d.removeAttribute('data-lmp-prune'); } }
+  }
+  function rest() { veil(); const j = getJob(), on = !(j && j.path === path()), d = document.documentElement; if (d.hasAttribute('data-ggmsg-rest') !== on) d.toggleAttribute('data-ggmsg-rest', on); }
   let again1 = false, wakeT = 0, wakeN = 0;
   /* Vừa giấu xong một loạt thì chỗ trống thành truyện chưa vẽ chữ: gọi AI Studio vẽ ngay, chỉ nhích 1 px để bạn không thấy nhảy */
   function wake(first) {
@@ -1160,15 +1232,15 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
       if (!u && g.own && bareU && !after) { set(bareU, 'data-ggkind', 'reply'); if (bareU.id) { ids.set(bareU.id, 1); fresh = true; } list.push([bareU, 'reply']); } bareU = null;
       if (spots && spotOk >= 0 && every.length >= spots.n && spots.l.has(ix)) { if (k && !spotOk) { spotOk = 1; again1 = true; } else if (!k) { spotOk = -1; near = null; } }
       if (t.id && ids.has(t.id) !== !!k) { fresh = true; if (k) ids.set(t.id, 1); else ids.delete(t.id); }
-      set(t, 'data-ggkind', k || null); if (k) list.push([t, k]); else { set(t, 'data-ggmsg', null); set(t, 'data-ggold', null); }
+      set(t, 'data-ggkind', k || null); if (k) list.push([t, k]); else { set(t, 'data-ggmsg', null); set(t, 'data-ggold', null); set(t, 'data-ggfar', null); }
     }
     if (again1) { again1 = false; anew = true; queueMicrotask(() => cover()); }
-    list.forEach(([t], i) => { if (!t.hasAttribute('data-ggmsg')) hid++; const last = i === list.length - 1; set(t, 'data-ggold', last ? null : ''); set(t, 'data-ggmsg', last ? 'Đang chat' : ''); }); if (fresh && realPath(path())) saveKept();
+    list.forEach(([t], i) => { if (!t.hasAttribute('data-ggmsg')) hid++; const last = i === list.length - 1; set(t, 'data-ggold', last ? null : ''); set(t, 'data-ggfar', i < list.length - 3 ? '' : null); set(t, 'data-ggmsg', last ? 'Đang chat' : ''); }); if (fresh && realPath(path())) saveKept();
     if (list.length && realPath(path())) saveSpots(every, new Set(list.map(x => x[0])));
     if (hid && !isOpen() && !call) wake(true);
   }
   function boxCheck() {
-    const j = getJob(); if (!j && !boxed) return; const e = composer(), on = !!(e && j && j.text && j.path === path() && e.value && bare(e.value) === bare(j.text)); if (e && e.hasAttribute('data-ggbox') !== on) e.toggleAttribute('data-ggbox', on); boxed = on;
+    const j = getJob(); if (!j && !boxed) return; const e = composer(), on = !!(e && j && j.text && j.path === path() && e.value && sameText(e.value, j.text)); if (e && e.hasAttribute('data-ggbox') !== on) e.toggleAttribute('data-ggbox', on); boxed = on;
   }
   /* Chạm vào dòng đó để mở khung nhắn tin */
   document.addEventListener('click', e => { const t = e.isTrusted && e.target.closest && e.target.closest('ms-chat-turn[data-ggmsg]'), o = t && here(); if (!o || document.documentElement.hasAttribute('data-ggmsg-show')) return; e.preventDefault(); e.stopPropagation(); view = 'chat'; tid = o.id; open(true); }, true);
@@ -1212,7 +1284,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
       quiet = false;
   }
   /* Lượt này coi như hỏng: thả ra để các tin sau vẫn gửi được */
-  function giveUp(j, why) { const e = composer(); if (e && ours(e.value)) setBox(e, ''); setJob(null); phase = ''; typing = false; redoAt = 0; bad = ''; warn = ''; awayAt = 0; if (j.kind === 'reply') edit(j.tid, x => (x.err = why)); else toast(why); if (j.call && call && call.tid === j.tid) hangUp(''); render('keep'); }
+  function giveUp(j, why) { const e = composer(); if (e && ours(e.value)) setBox(e, ''); setJob(null); phase = ''; typing = false; redoAt = 0; bad = ''; warn = ''; awayAt = 0; if (j.kind === 'reply') edit(j.tid, x => (x.err = why)); else toast(why); if (j.call && call && call.tid === j.tid) { if (call.st === 'on') toast('Mạng hoặc AI Studio đang chậm. Bạn nói lại câu vừa rồi nhé'); else hangUp(''); } render('keep'); }
   function watch() {
     const j = getJob(); if (!j) { phase = ''; typing = false; return; }
     const t = byId(j.tid); if (!t) return setJob(null);
@@ -1227,9 +1299,9 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
       if (!j.relay) edit(t.id, x => (x.path = path())); return setJob({ ...j, path: path() });
     }
     const all = turnEls(), key = bare(j.kind === 'plan' ? MARK : j.key || RMARK); let at = -1;
-    all.forEach((e, i) => { if (i >= j.n && isUser(e) && bare(e.textContent).includes(key)) at = i; });
+    if (j.redo) all.forEach((e, i) => { if (i >= j.n && isUser(e) && bare(e.textContent).includes(key)) at = i; }); else at = sentAt(all, j);
     if (j.redo) { redoAt = redoAt || Date.now(); if (at < 0 && Date.now() - redoAt > 2e4) { setJob(null); redoAt = 0; const w = byId(j.tid), last = w.msgs.filter(m => m.shown && m.from !== 'sys').pop(); if (last && last.from === 'me') { toast('Không thấy câu trả lời nên gửi lại'); resend(w.id); } else toast('Không thấy câu trả lời trong cuộc chat này'); return; } }
-    awayAt = 0; if (at < 0) { phase = ''; typing = false; if (j.pressed && !j.stuck && Date.now() - j.pressed > 45000 && !writing()) giveUp(j, 'Chưa nhận được câu trả lời'); return; }
+    awayAt = 0; if (at < 0) { phase = ''; typing = false; if (j.pressed && !j.stuck && Date.now() - j.pressed > 95000 && !writing()) giveUp(j, 'Chưa nhận được câu trả lời'); return; }
     if (phase !== 'run') {
       phase = 'run'; if (!j.seenAt) setJob({ ...j, seenAt: Date.now() }); same = 0; lastRaw = ''; warn = '';
       begun(t, j);
@@ -1273,7 +1345,9 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
   function mayPull() { const j = getJob(); if (!j || !(isOpen() || call)) return false; if (pullJob !== j.id) { pullJob = j.id; pulls = 0; } return pulls++ < 12; }
   let nudged = 0, clock = {};                                    // giờ từng bước của lượt gần nhất, để biết chậm ở đâu
   const wrongIn = (k, m) => m.k === 'ring' ? m.lines.some(x => offTongue(k, x)) : (!m.k || m.k === 'voice') && !m.t && offTongue(k, m.text);
+  let seenL = null, seenN = -1;
   function early(j) {
+    { const e = turnEls().slice(-1)[0], n = e ? e.textContent.length : 0; if (e === seenL && n === seenN && n) return; seenL = e; seenN = n; }
     if (j.call && call && call.tid === j.tid) { const e = turnEls().slice(-1)[0], x = e && !isUser(e) ? textOf(e) : '', a = x.match(/"voice_state"\s*:\s*"([^"]*)"/), b = x.match(/"call_style"\s*:\s*(\{[^{}]*\})/); if (a && j.vs !== 1) { call.state = a[1].slice(0, 80); j = { ...j, vs: 1 }; setJob(j); } if (b && j.vw !== 1) { try { takeWay(j.tid, { call_style: JSON.parse(b[1]) }); } catch {} j = { ...j, vw: 1 }; setJob(j); } }
     const all = turnEls(), l = all[all.length - 1]; if (!l || isUser(l)) return; const x = textOf(l);
     /* Trang chưa vẽ chữ vì lượt cuối nằm ngoài tầm nhìn: kéo nó vào */
@@ -1303,12 +1377,12 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     const prof = t.prof || (o.char_profile ? mix(t, o.char_profile) : null), who = forced({ ...t, prof }, j), no = o.should_send === false, conv = l => arr(l).map(m => readMsg(byId(t.id), m, j.qm)).filter(Boolean).slice(0, 6);
     const got = j.got || 0, v = no ? { l: [], odd: '' } : vet(who, asRing(j, arr(o.messages).map(m => readMsg({ ...byId(t.id), prof }, m, j.qm)).slice(got).filter(Boolean).slice(0, 6))), failed = !no && !got && ((o.ooc_self_check || {}).passed === false || v.block || !v.l.length);
     /* Char quên tiếng mẹ đẻ: nhờ viết lại đúng một lần, bạn không phải bấm gì */
-    const lk = j.call ? '' : tongue(byId(t.id)); if (lk && !no && !got && !failed && !j.fixL && v.l.some(m => wrongIn(lk, m))) { fixLang = { id: t.id, k: lk, ring: j.ring, old: v.l.map(m => (m.lines ? m.lines.join(' ') : m.text)).filter(Boolean).join('\n') }; edit(t.id, y => { if (prof && !y.prof) y.prof = prof; }); return; }
+    const lk = j.call ? '' : tongue(byId(t.id)); if (lk && !no && !got && !failed && !j.fixL && v.l.filter(m => wrongIn(lk, m)).length * 2 >= v.l.length) { fixLang = { id: t.id, k: lk, ring: j.ring, old: v.l.map(m => (m.lines ? m.lines.join(' ') : m.text)).filter(Boolean).join('\n') }; edit(t.id, y => { if (prof && !y.prof) y.prof = prof; }); return; }
     let gate = no ? oneOf(o.gate_reason, [...Object.keys(REASON), 'ooc_blocked'], 'cooldown') : failed ? 'ooc_blocked' : '', at = now; const spent = Math.min(30, (now - (j.seenAt || now)) / 1000), out = [];
     if (got) at = Math.max(at, ...t.msgs.filter(m => m.live && !m.shown).map(m => m.at));
     if (!failed) v.l.forEach(({ gap, t: _, act, ...m }, i) => { at += i || got ? pace(Math.max(typeMs(m) * .7, gap)) : speed() === 'off' ? Math.max(typeMs(m), (Math.min(60, +o.delivery_delay_sec || 0) - spent) * 1000) : Math.max(300, (Math.min(1.5, +o.delivery_delay_sec || 0) - spent) * 1000); out.push({ id: uid(), at, ...m, from: 'char', used: true, live: true }); });
     /* Tin char tự nhắn nếu bạn im lặng. Bạn nhắn trước thì các tin này tự bỏ. */
-    if (gate !== 'ooc_blocked' && (no || !prof || prof.proactive !== 'none')) arr(o.followups).slice(0, 2).forEach((f, g) => { let a = at + Math.min(4320, Math.max(1, +(f || {}).after_minutes || 60)) * 6e4; for (const { gap, t: _, act, ...m } of vet(who, conv(f && f.messages)).l.slice(0, 2)) { out.push({ id: uid(), at: a, ...m, from: 'char', cond: true, g }); a += 4000 + gap; } });
+    if (gate !== 'ooc_blocked' && (no || !prof || prof.proactive !== 'none' || j.soon)) arr(o.followups).slice(0, 2).forEach((f, g) => { let a = at + Math.min(4320, Math.max(1, +(f || {}).after_minutes || 60)) * 6e4; for (const { gap, t: _, act, ...m } of vet(who, conv(f && f.messages)).l.slice(0, 2)) { out.push({ id: uid(), at: a, ...m, from: 'char', cond: true, g }); a += 4000 + gap; } });
     edit(t.id, y => {
       y.lost = false; const first = !y.prof; if (prof && !y.prof) y.prof = prof; const st = str((o.char_profile || {}).texting_summary, 600); if (st && !y.style) y.style = st; if (first && y.prof) y.sent = sentKey(y);
       y.gate = gate; y.odd = gate === 'ooc_blocked' ? `${v.block || str((o.ooc_self_check || {}).notes, 120) || 'AI tự thấy chưa đúng vai'}` : v.odd || (got ? y.odd || '' : '');
@@ -1341,6 +1415,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     typing = !!t && ((phase === 'run' && !quiet && !!j && j.tid === tid && j.kind === 'reply' && !warn) || t.msgs.some(m => !m.shown && m.k !== 'react' && m.k !== 'photo' && m.k !== 'call' && m.k !== 'ring' && m.at - now < typeMs(m)));
   }
   function resume() {
+    { const k = load('land', null); if (k) { if (Date.now() - k.ts > 6e4 || !byId(k.tid)) save('land', null); else if (path() === '/prompts/new_chat' && composer()) { save('land', null); tid = k.tid; view = 'chat'; open(true); } } }
     const g = load('goto', null); if (!g) return; const t = byId(g.tid);
     if (!t || Date.now() - g.ts > 3e5) return save('goto', null);
     if (t.path !== path()) return; if (!isOpen()) { if (g.text) drafts[t.id] = g.text; tid = t.id; view = 'chat'; open(true); } if (!composer() || !turnEls().length) return;

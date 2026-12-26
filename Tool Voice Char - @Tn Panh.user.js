@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.19.0
+// @version      2.25.0
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -58,7 +58,8 @@
   }
 
   const FREE = 's3-pro-free', MODELS = { [FREE]: 'Miễn phí', 's3-pro': 'S3 Pro', 'drama-3': 'Drama 3' };
-  const cfg = Object.assign({ auto: false, tale: false, taleTr: false, tts: true, call: true, tel: true, follow: true, pre: true, hide: true, feel: true, flow: true, pers: true, act: 3, model: FREE, y: 0.27, side: 'right' }, load('cfg', {}));
+  const cfg = Object.assign({ auto: false, tale: false, taleTr: false, tts: true, call: true, tel: false, follow: true, pre: true, hide: true, feel: true, flow: true, pers: true, act: 3, model: FREE, y: 0.27, side: 'right' }, load('cfg', {}));
+  if (!cfg.tel22) { cfg.tel22 = true; cfg.tel = false; save('cfg', cfg); }   // lọc tiếng qua điện thoại làm giọng khác đi: tắt sẵn, ai thích thì bật lại
   if (cfg.paid) cfg.model = 's3-pro'; delete cfg.paid; if (!MODELS[cfg.model]) cfg.model = FREE;
   let key = load('key', '');
   let chats = load('chats', {});            // { idChat: { voices:[{names,lang,id,src}], t } }
@@ -702,7 +703,8 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     }
     return o;
   }
-  const viPart = x => { x = x && !rxAny.test(x) ? cleanVi(String(x)) : ''; return /\p{L}/u.test(x) ? x : ''; };
+  const TONED = /^(?![^:：]*(?<!\p{L})(?:anh|em|chị|tôi|mình|cậu|tớ|bạn|tao|mày|cô|chú)(?!\p{L})[^:：]*[:：])\s*[^:：.!?…"“”]{0,70}(?<!\p{L})(?:giọng|thở|cười|thì thầm|thì thào|ngập ngừng|khàn|hít|nghẹn|run|gằn|nức nở|im lặng|micro|mic|cổ họng|nói nhỏ|kìm nén|hắng|tặc lưỡi|lẩm bẩm)(?!\p{L})[^:：.!?…"“”]{0,60}[:：]\s*/iu;
+  const viPart = x => { x = x && String(x).replace(/\[[^\]\n]{1,90}\]\s*/g, '').replace(TONED, ''); x = x && !rxAny.test(x) ? cleanVi(String(x)) : ''; return /\p{L}/u.test(x) ? x : ''; };
   const hintNow = () => { const h = new Set(voices().map(v => v.lang).filter(x => x === 'en' || x === 'fr')); h.vi = voices().some(v => v.lang === 'vi'); return h; };
   const cueMem = new WeakMap();
   function hideCues(turn) {
@@ -960,7 +962,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   const jobs = new Map();
   function request(text, lang, id, k, model, fast, sp = 1) {
     if (lang === 'vi' || (!lang && rxViet.test(text))) text = sayVi(text);
-    const body = JSON.stringify({ text, reference_id: id || undefined, language: lang, format: 'mp3', mp3_bitrate: 128, chunk_length: 300, latency: fast ? 'balanced' : 'normal', normalize: true, ...(sp !== 1 ? { prosody: { speed: sp } } : {}) });
+    const body = JSON.stringify({ text, reference_id: id || undefined, language: lang, format: 'mp3', mp3_bitrate: 128, chunk_length: 300, latency: fast ? 'low' : 'balanced', normalize: true, ...(sp !== 1 ? { prosody: { speed: sp } } : {}) });
     const headers = { 'Authorization': 'Bearer ' + k, 'Content-Type': 'application/json', 'model': model };
     const url = 'https://api.fish.audio/v1/tts';
     const done = (st, buf, hd) => { if (st >= 200 && st < 300 && buf && buf.byteLength > 200) return new Uint8Array(buf).slice().buffer; if (st === 429 && /concurrency_exceeded/i.test(hd || '')) throw new FishErr(429.1, 'Đang gọi Fish nhiều câu cùng lúc, chờ vài giây.'); throw new FishErr(st, FISH_MSG[st] || (st >= 500 ? 'Máy chủ Fish đang bận.' : 'Fish trả về lỗi ' + st + '.')); };
@@ -1018,6 +1020,9 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   }
   const keyOf = (text, lang, id, sp = 1) => (isVN(id) ? ['v1', id, ...Object.values(vnBody(text, sp))] : ['2', cfg.model, id, lang, text, ...(sp !== 1 ? [sp] : [])]).join('|');
   const dropClip = async k => { mem.delete(k); await idb('readwrite', st => st.delete(k)); };
+  let slots = 3; const line = [];
+  const slot = fast => new Promise(r => { if (slots > 0) { slots--; r(); } else if (fast) line.unshift(r); else line.push(r); }), free = () => { const n = line.shift(); if (n) n(); else slots++; };
+  async function ask(...a) { for (let k = 0; ; k++) { await slot(a[6]); try { return await request(...a); } catch (e) { if (e.code !== 429.1 || k > 2) throw e; } finally { free(); } await new Promise(z => setTimeout(z, 700 + 500 * k)); } }
   async function fishClip(text, lang, id, fast, sp) {
     if (isVN(id)) return vnClip(text, lang, id, sp);
     const k = keyOf(text, lang, id, sp), model = cfg.model;
@@ -1025,7 +1030,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     if (!key) throw new FishErr(-1, 'Chưa có khóa');
     if (Date.now() < fishRest) throw new FishErr(-2, 'Đang nghỉ');
     if (jobs.has(k)) return jobs.get(k);
-    const p = request(text, lang, id, key, model, fast, sp).catch(e => { if (lang === 'vi' && e.code === 400) return request(text, undefined, id, key, model, fast, sp); throw e; }).then(b => { putClip(k, b); countClip(text, model); return b; }, e => { if (e.code === 429) { fishRest = Date.now() + 30000; if (model === FREE) countLimit(); } else if (e.code === 429.1) fishRest = Date.now() + 4000; else if (e.code === 0 || e.code >= 500) fishRest = Date.now() + 10000; else if (e.code === 401 || e.code === 402) fishRest = Date.now() + 300000; throw e; }).finally(() => jobs.delete(k));
+    const p = ask(text, lang, id, key, model, fast, sp).catch(e => { if ((fast || (sp && sp !== 1)) && e.code === 400) return ask(text, lang, id, key, model); throw e; }).catch(e => { if (lang === 'vi' && e.code === 400) return ask(text, undefined, id, key, model, fast, sp); throw e; }).then(b => { putClip(k, b); countClip(text, model); return b; }, e => { if (e.code === 429) { fishRest = Date.now() + 30000; if (model === FREE) countLimit(); } else if (e.code === 429.1) fishRest = Date.now() + 4000; else if (e.code === 0 || e.code >= 500) fishRest = Date.now() + 10000; else if (e.code === 401 || e.code === 402) fishRest = Date.now() + 300000; throw e; }).finally(() => jobs.delete(k));
     jobs.set(k, p); return p;
   }
 
@@ -1065,7 +1070,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     if (!top) return same; const low = top * .02, add = [], hush = []; let a = -1, sum = 0; const cap = Math.min(9, au.duration * (st > 1 ? 1.1 : .5));
     for (let i = 0; i <= n; i++) {
       if (i < n && e[i] < low) { if (a < 0) a = i; continue; } if (a < 0) continue; const len = (i - a) * .02, first = a === 0, last = i >= n; const at = Math.round((a + i) / 2) * f; a = -1;
-      if (first || last || len < .1) continue; hush.push({ at, len }); if (len < .14 || !st) continue; const want = st > 1 ? Math.min(2.4, Math.max(.8, len * 2.4)) : Math.min(1.2, len * 1.6), more = Math.min(want - len, cap - sum); if (more > .05) { add.push([at, Math.round(more * sr)]); sum += more; }
+      if (first || last || len < .18) continue; hush.push({ at, len }); if (len < .24 || !st) continue; const want = st > 1 ? Math.min(2.4, Math.max(.8, len * 2.4)) : Math.min(1.2, len * 1.6), more = Math.min(want - len, cap - sum); if (more > .05) { add.push([at, Math.round(more * sr)]); sum += more; }
     }
     // Khoảng lặng AI ghi rõ số giây: tìm chỗ im gần mốc đó nhất rồi chỉnh đúng bằng số giây ấy
     for (const [f0, sec] of rest) { const t = au.duration * f0, c = hush.filter(h => !h.used && Math.abs(h.at / sr - t) < Math.max(1, au.duration * .25)).sort((p, q) => Math.abs(p.at / sr - t) - p.len * 1.5 - Math.abs(q.at / sr - t) + q.len * 1.5)[0]; if (!c) continue; c.used = true; const m = Math.round(Math.max(0, sec - c.len) * sr), k = add.findIndex(x => x[0] === c.at); if (k >= 0) add.splice(k, 1); if (m) add.push([c.at, m]); }
@@ -1074,13 +1079,13 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     for (let c = 0; c < au.numberOfChannels; c++) { const src = au.getChannelData(c), dst = out.getChannelData(c); let p = 0, q = 0; for (const [at, m] of add) { dst.set(src.subarray(p, at), q); q += at - p + m; p = at; } dst.set(src.subarray(p), q); }
     return { au: out, map: t => t + add.reduce((x, [at, m]) => x + (at / sr < t ? m / sr : 0), 0) };
   }
-  async function playBuf(buf, tk, w, from = 0, onPart, st = 0, rest = [], way = null) {
+  async function playBuf(buf, tk, w, from = 0, onPart, st = 0, rest = [], way = null, slowBy = 1) {
     if (!ac) unlock();
     try { if (ac && ac.state !== 'running') await Promise.race([ac.resume(), new Promise(r => setTimeout(r, 800))]); } catch {}
     let au; try { au = await ac.decodeAudioData(buf.slice(0)); } catch { au = null; }
     if (tk !== token) return;
     if (!au || ac.state !== 'running') throw new FishErr(-3, 'Trình duyệt chưa cho phát tiếng. Chạm vào câu thoại để nghe.');
-    const cut0 = w ? cutsOf(au, w) : [0], long = breathe(au, st, rest), cuts = cut0.map(long.map); au = long.au; const off = cuts[from] || 0, rate = way?.rate || 1, vol = way?.vol || 1, len = (au.duration - off) / rate;
+    au = stretch(au, slowBy); const cut0 = w ? cutsOf(au, w) : [0], long = breathe(au, st, rest), cuts = cut0.map(long.map); au = long.au; const off = cuts[from] || 0, rate = way?.rate || 1, vol = way?.vol || 1, len = (au.duration - off) / rate;
     await new Promise(r => {
       const s = ac.createBufferSource(), g = ac.createGain(), t0 = ac.currentTime + .01, ts = []; s.buffer = au; s.playbackRate.value = rate; s.connect(g);
       if (cfg.tel && (telNow || Q?.ls[Q.i]?.call)) { let n = g; for (const [ty, f] of [['highpass', 230], ['lowpass', 5200], ['lowpass', 5200]]) { const q = ac.createBiquadFilter(); q.type = ty; q.frequency.value = f; n.connect(q); n = q; } const up = ac.createGain(); up.gain.value = 1.35; n.connect(up); up.connect(ac.destination); } else g.connect(ac.destination);
@@ -1126,13 +1131,19 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   let why = '';
   const useFish = v => !!(v && v.id && (key || isVN(v.id)));
   const warned = new Set();
+  function headFirst(text, lang) {
+    const all = pieces(text), t = all[0], cjk = /zh|ja|ko/.test(lang), ss = sentsOf(t), size = x => bare(x).length; if (size(t) < (cjk ? 22 : 70) || ss.length < 2) return all;
+    let head = ss[0], k = 1; while (k < ss.length && size(head) < (cjk ? 12 : 40)) head += ss[k++]; const rest = ss.slice(k).join('').trim(); if (!size(rest) || size(rest) > size(head) * 3) return all;
+    const cue = (t.match(/^\s*(\[[^\]]+\])/) || [])[1] || ''; return [head.trim(), (/^\s*\[/.test(rest) || !cue || SOUND.test(cue.slice(1)) ? '' : cue + ' ') + rest, ...all.slice(1)];
+  }
   async function speak(text, lang, v, tk, cue = '', st = 0, rest = []) {   // text: có thể kèm sẵn [...]
     if (Q) Q.via = needKey(v) ? 'chưa nối Fish' : '';
-    const ps = pieces(text, isVN(v?.id)); for (const p of ps) {
+    const quick = rush, ps = quick && useFish(v) && !isVN(v.id) ? headFirst(text, lang) : pieces(text, isVN(v?.id)), got = useFish(v) && ps.length > 1 ? ps.map((p, i) => fishClip(p, lang, v.id, quick && !i)) : null; got?.forEach(x => x.catch(() => {}));
+    for (const [n, p] of ps.entries()) {
       if (tk !== token) return;
       let fishFail = null;
       if (useFish(v)) {
-        let buf = null; try { setState('load'); buf = await fishClip(p, lang, v.id, rush); } catch (e) { fishFail = e; }
+        let buf = null; try { setState('load'); buf = await (got ? got[n] : fishClip(p, lang, v.id, quick)); } catch (e) { fishFail = e; }
         if (tk !== token) return;
         if (buf) { setState('play'); await playBuf(buf, tk, null, 0, null, st, ps.length === 1 ? rest : []); continue; }
         if (fishFail.code !== -2 && fishFail.message) why = fishFail.message; if (Q) Q.via = why.split('.')[0] || 'Fish đang nghỉ';
@@ -1289,6 +1300,13 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
 
   let moved = 0, hlT = 0;
   D.addEventListener('scroll', () => { moved = 4; clearTimeout(hlT); hlT = setTimeout(underline, 200); }, { capture: true, passive: true });
+  const lineAt = (t, e) => linesOf(t).find(x => [...x.range.getClientRects()].some(r => e.clientX >= r.left - 3 && e.clientX <= r.right + 3 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4));
+  const ahead = l => { const v = voiceOf(l), lang = langOf(l, v); if (!useFish(v) || isVN(v.id) || Date.now() < fishRest) return; headFirst(actOf(l, v).rich, lang).slice(0, 2).forEach((p, i) => fishClip(p, lang, v.id, !i).catch(() => {})); };
+  let downT = 0; const undown = () => { clearTimeout(downT); downT = 0; };
+  D.addEventListener('pointerdown', e => {
+    undown(); if (!e.isTrusted || busy() || !(e.target instanceof Element) || e.target.closest('button,a,textarea,input,select,[role="button"],summary')) return; const t = e.target.closest('ms-chat-turn'); if (!t || isUser(t)) return;
+    const l = lineAt(t, e); if (l) downT = setTimeout(() => { downT = 0; ahead(l); }, 45);
+  }, { capture: true, passive: true }); D.addEventListener('scroll', undown, { capture: true, passive: true });
   // Chạm vào câu thoại để nghe
   D.addEventListener('click', e => {
     if (!e.isTrusted || e.defaultPrevented) return; const el = e.target instanceof Element ? e.target : null;
@@ -1305,7 +1323,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   let heard = load('heard', 0); const early = new WeakSet();
   function preload(t, writing) {
     if (!cfg.pre || !key || !t || early.has(t) || D.hidden || Date.now() < fishRest || Date.now() - heard > 36e5) return; const l = linesOf(t)[0]; if (!l || (writing && !ready(l, cache.get(t)?.bs || []))) return;
-    early.add(t); const v = voiceOf(l); if (!useFish(v) || isVN(v.id)) return; fishClip(pieces(actOf(l, v).rich)[0], langOf(l, v), v.id).catch(() => {});
+    early.add(t); ahead(l);
   }
   let live = null, idle = null;
   const freshFrom = t => idle && idle.t === t && idle.n && t.textContent.startsWith(idle.head) ? idle.n : 0;
@@ -1337,6 +1355,28 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     if (!sys && !pers[cid] && ts[0] && isUser(ts[0]) && ts[0].textContent.length > 1200) sys = ts[0].innerText;
     if (sys || sysText) { learnPersona(sys || sysText); learnCall(sys || sysText); }
   }
+  /* Cùng nhân vật, chat khác hoặc tài khoản khác: lấy lại giọng người dùng đã chọn lần gần nhất */
+  let carS = '';
+  function nameIn(n, tx) {
+    if (n.length < 2 || n === ALL) return false; const e = n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (rxCJK.test(n)) return tx.split(n).length > 2;
+    if (!/^\p{Lu}/u.test(n) || (tx.match(new RegExp(`(?<![\\p{L}\\d])${e}(?![\\p{L}\\d])`, 'gu')) || []).length < 2) return false;
+    // "Anh", "Mai" đứng đầu câu chưa chắc là tên: phải có lần viết hoa giữa câu, và không có lúc nào viết thường
+    return new RegExp(`[\\p{Ll},]\\s+${e}(?![\\p{L}\\d])`, 'u').test(tx) && !new RegExp(`(?<![\\p{L}\\d])${e.toLowerCase()}(?![\\p{L}\\d])`, 'u').test(tx);
+  }
+  function carry(ts) {
+    if (draft || !ts.length) return; const kn = cid === 'new_chat' && !sysText ? [] : (pers[cid]?.names || []).flat().map(norm), ms = ts.slice(-6).filter(t => !isUser(t));
+    const sg = [cid, kn.join(), ts.length, ms.at(-1)?.textContent.length, chats[cid]?.t].join('|'); if (sg === carS) return; carS = sg;
+    const from = Object.entries(load('chats', {})).filter(([k]) => k !== cid).sort((a, b) => b[1].t - a[1].t).flatMap(([k, c]) => (c.voices || []).filter(v => v.src === 'me' && v.id).map(v => [k, v])); if (!from.length) return;
+    const tx = ms.map(t => { const ps = [...t.querySelectorAll('p,li')].filter(x => !x.closest('ms-thought-chunk')); return (ps.length ? ps.map(x => x.textContent).join('\n') : t.textContent).normalize('NFC'); }).join('\n').slice(-20000), cur = voices().slice(), got = [];
+    for (const [k, v] of from) {
+      if (cur.length > 20 || same(v.names, dels[cid] || [])) continue; const all = v.names[0] === ALL;
+      if (all ? cur.length || !kn.length || !(pers[k]?.names || []).flat().some(n => kn.includes(norm(n))) : !v.names.some(n => kn.includes(norm(n)) || nameIn(n, tx))) continue;
+      const i = cur.findIndex(c => same(c.names, v.names)); if (i >= 0 && (cur[i].src !== 'prompt' || !altsOf(v).some(a => altsOf(cur[i]).some(b => b.id === a.id)) || cur[i].id === v.id)) continue;
+      const w = { ...v, alts: altsOf(v).map(a => ({ ...a })) }; if (i >= 0) cur[i] = w; else cur.push(w); got.push(all ? 'chat này' : v.names[0]);
+    }
+    if (!got.length) return; setVoices(cur); if (open && view === 'home') renderSheet(); toast(`Đã dùng lại giọng bạn từng chọn cho ${got.slice(0, 3).join(', ')}.`, false, false, true);
+  }
   let lastRun = 0;
   function route() {
     const n = chatId(); if (n === cid) return; const old = cid; cid = n; const born = old === 'new_chat' && ((firstTurn && firstTurn.isConnected) || Date.now() - lastRun < 180000);
@@ -1351,6 +1391,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     route(); tick++; const ts = turns(); if (!firstTurn || !firstTurn.isConnected) firstTurn = ts[0] || null;
     const run = running(); if (run !== runNow) { runNow = run; lined = []; if (run) { hlAll?.clear(); hlDim?.clear(); } else moved = Math.max(moved, 1); } if (run) { seenRun = true; lastRun = Date.now(); const m = lastModel(); veil(m); liveTick(m); if (m && m !== idle?.t) preload(m, true); } else if (hlGone?.size) veil(null);
     if (!run && (tick % 12 === 1 || (tick % 4 === 1 && D.querySelector('ms-system-instructions textarea,ms-system-instructions-panel textarea,textarea[aria-label*="system instructions" i]')))) scanTags();
+    if (!run && tick % 4 === 2) carry(ts);
     const t = lastModel(), s = t ? t.textContent.length + '|' + t.textContent.slice(-60) + '|' + ts.length : '';
     // Chữ của lượt cũ có thể hiện ra trễ sau khi lướt tới
     if (moved > 0 || tick % 6 === 0) { moved--; if (!run) underline(); }
@@ -1870,6 +1911,7 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
     return [head('Gọi điện', true),
       list(sw('tel', 'Đọc luôn khi gọi điện', 'Thoại hiện tới đâu phát tới đó, không cần chạm', cfg.call, () => { cfg.call = !cfg.call; }),
         cfg.call && sw('say', 'Đang trong cuộc gọi', 'Tool nhận nhầm thì gạt lại ở đây', on, () => { force = { t: lastModel(), on: !on }; putCall({ on: !on }); if (on && Q?.ls[Q.i]?.call) stop(); }),
+        sw('mask', 'Diễn cả chất giọng khi gọi', 'Cho giọng trầm, khàn, thì thầm. Tắt thì giữ đúng giọng gốc', cfg.tone, () => { cfg.tone = !cfg.tone; }),
         cfg.call && sw('phone', 'Tiếng như qua điện thoại', 'Chỉ có với giọng Fish', cfg.tel, () => { cfg.tel = !cfg.tel; })),
       h('p', { class: 'note' }, 'Tool nhận ra cuộc gọi từ lời dẫn (bắt máy, đầu dây bên kia, cúp máy), khung cuộc gọi, tin nhắn thoại và lời bạn nhắn. Cúp máy thì ngừng tự đọc.'),
       own.length > 0 && h('p', { class: 'note' }, 'Ký hiệu gọi điện tìm thấy trong prompt: ' + own.join(', '))].filter(Boolean);
@@ -2050,27 +2092,91 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
   }
   /* Dáng giọng của từng người khi gọi điện, Tool Chat & Call rút từ System instructions rồi gửi sang.
      pace: slow | fast, pitch: low | high, volume: soft | loud, state: mới ngủ dậy, ốm, say... */
-  const STATE = [[/ngủ dậy|ngái ngủ|vừa dậy|mới dậy|buồn ngủ|nửa đêm bị gọi/u, .92, .97, .78, 'just woke up, voice slightly hoarse and soft, drowsy'], [/ốm|bệnh|cảm (?:lạnh|cúm)|sốt|viêm họng/u, .92, .98, .85, 'sick, weak and hoarse, slightly congested'], [/say(?! sưa)|men rượu|uống rượu/u, .92, .99, 1, 'drunk, slurred'], [/vừa khóc|mới khóc|đang khóc|nghẹn/u, .94, 1, .85, 'voice thick after crying, holding it in'], [/đang chạy|thở dốc|hụt hơi|vừa chạy|tập (?:gym|luyện)/u, 1.05, 1.01, 1, 'out of breath, broken phrases'], [/nói (?:lén|nhỏ|thầm)|thì thầm|sợ (?:ai|người khác) nghe/u, .97, 1, .7, 'whispering'], [/mệt|kiệt sức|đuối/u, .93, .98, .85, 'tired, weary'], [/ồn|ngoài đường|quán bar|gió to/u, 1.02, 1.01, 1.12, 'raising the voice over background noise'], [/đang (?:giận|cáu)|bực|tức/u, 1.05, 1.01, 1.08, 'tense, irritated edge'], [/khàn/u, .97, .98, .9, 'hoarse, husky voice']];
+  /* Tình huống và tâm trạng lúc nghe máy. Lấy tối đa một tình huống và một tâm trạng, ghép lại thành sắc thái của cuộc gọi. Trừ lúc ngái ngủ và ốm, không cái nào đổi chất giọng. */
+  const PLACE = [
+    [/(?<!\p{L})(?:ngủ dậy|ngái ngủ|vừa dậy|mới dậy|buồn ngủ|nửa tỉnh|bị gọi dậy)(?!\p{L})/u, .94, .85, 'just woke up, voice slightly hoarse and soft, drowsy'],
+    [/(?<!\p{L})(?:ốm|bị bệnh|cảm lạnh|cảm cúm|sốt|viêm họng|đau họng)(?!\p{L})/u, .95, .88, 'sick, weak and slightly hoarse'],
+    [/(?<!\p{L})(?:đau (?:bụng|đầu|dạ dày)|bị thương|vết thương|đang đau|nén đau)(?!\p{L})/u, .96, .95, 'in pain, talking through clenched teeth'],
+    [/(?<!\p{L})(?:ngà ngà|men rượu|uống rượu|chuếnh choáng|hơi say|say rượu|say xỉn|đang say)(?!\p{L})/u, .95, 1, 'tipsy, loose rhythm, words slurring slightly'],
+    [/(?<!\p{L})(?:thở dốc|hụt hơi|đang chạy|vừa chạy|chạy bộ|tập (?:gym|luyện|xong)|leo cầu thang|vừa đánh nhau|chơi bóng)(?!\p{L})/u, 1.04, 1, 'out of breath, broken phrases'],
+    [/(?<!\p{L})(?:đang ăn|vừa ăn|nhai|ăn vặt|uống nước|ăn khuya)(?!\p{L})/u, 1, 1, 'talking between bites, casual'],
+    [/(?<!\p{L})(?:lái xe|đang chạy xe|trên xe|kẹt xe|tay lái)(?!\p{L})/u, 1, 1.02, 'distracted while driving, short phrases with pauses'],
+    [/(?<!\p{L})(?:đi bộ|đi dạo|trên đường về|vừa đi vừa|xuống phố|đi siêu thị|mua đồ)(?!\p{L})/u, 1.02, 1.02, 'walking, relaxed uneven rhythm'],
+    [/(?<!\p{L})(?:nấu ăn|trong bếp|rửa bát|dọn nhà|làm việc nhà|giặt đồ)(?!\p{L})/u, 1, 1.02, 'busy with hands, chatting casually, trailing off now and then'],
+    [/(?<!\p{L})(?:họp|lớp học|đang học|giờ học|giờ làm|thư viện|phòng làm việc|đồng nghiệp|sếp)(?!\p{L})/u, 1.03, .84, 'keeping it quiet and quick, careful not to be overheard'],
+    [/(?<!\p{L})(?:nói lén|nói thầm|thì thầm|trốn|lén gọi|sợ (?:ai|người khác|bị) nghe|cả nhà ngủ|bên cạnh có người)(?!\p{L})/u, 1, .74, 'hushed and secretive, holding back a smile'],
+    [/(?<!\p{L})(?:ồn|quán bar|quán ăn|quán nước|tiệc|đám đông|sân bay|nhà ga|công trường|gió to|ngoài phố)(?!\p{L})/u, 1.02, 1.12, 'raising the voice over background noise'],
+    [/(?<!\p{L})(?:mưa|trú mưa|ướt|dầm mưa)(?!\p{L})/u, 1, 1.05, 'speaking up over the rain, slight shiver'],
+    [/(?<!\p{L})(?:lạnh (?:cóng|run|buốt)|run vì lạnh|trời lạnh|tuyết|ngoài trời lạnh)(?!\p{L})/u, 1, 1, 'shivering from the cold, teeth chattering lightly'],
+    [/(?<!\p{L})(?:tắm|sấy tóc|vừa tắm xong|thay đồ)(?!\p{L})/u, .98, 1, 'relaxed and fresh, unhurried'],
+    [/(?<!\p{L})(?:đang bận|bận việc|làm dở|tăng ca|deadline|chạy việc|vội|gấp gáp)(?!\p{L})/u, 1.07, 1, 'hurried, half focused on something else'],
+    [/(?<!\p{L})(?:chơi game|xem phim|xem bóng|xem tivi)(?!\p{L})/u, 1.02, 1.02, 'distracted, reacting suddenly to something else'],
+    [/(?<!\p{L})(?:nằm (?:trên giường|dài|lười)|chăn|sắp ngủ|trước khi ngủ|đêm khuya|khuya rồi|giữa đêm)(?!\p{L})/u, .96, .88, 'late at night, gentle and intimate, slow'],
+    [/(?<!\p{L})(?:sân thượng|ban công|ngắm|một mình|hút thuốc|bờ biển|bờ sông)(?!\p{L})/u, .96, .95, 'quiet and thoughtful, long pauses'],
+    [/(?<!\p{L})(?:bệnh viện|phòng chờ|hành lang|đám tang|nghĩa trang)(?!\p{L})/u, .96, .88, 'subdued, careful with every word'],
+    [/(?<!\p{L})(?:sóng yếu|mất sóng|chập chờn|thang máy|tầng hầm)(?!\p{L})/u, 1, 1.05, 'repeating words, checking if the line still holds'],
+    [/(?<!\p{L})(?:diễn tập|sau sân khấu|sắp lên sân khấu|trước trận|sắp thi|sắp thi đấu|phỏng vấn)(?!\p{L})/u, 1.05, 1, 'nervous energy, trying to sound calm']];
+  const MOOD = [
+    [/(?<!\p{L})(?:vừa khóc|mới khóc|đang khóc|nghẹn|nức nở|rơm rớm)(?!\p{L})/u, .95, .9, 'voice thick after crying, holding it in'],
+    [/(?<!\p{L})(?:giận|cáu|bực|tức|nổi nóng|cãi nhau)(?!\p{L})/u, 1.04, 1.06, 'tense, irritated edge'],
+    [/(?<!\p{L})(?:ghen|khó chịu vì|chua)(?!\p{L})/u, 1, 1, 'jealous, pretending not to care'],
+    [/(?<!\p{L})(?:dỗi|hờn|giận lẫy)(?!\p{L})/u, .98, .95, 'sulking, short answers'],
+    [/(?<!\p{L})(?:lo|sốt ruột|đứng ngồi không yên|hoảng|sợ)(?!\p{L})/u, 1.05, 1, 'worried, words coming a little too fast'],
+    [/(?<!\p{L})(?:hồi hộp|căng thẳng|bối rối|ngại|ngượng|lúng túng|lần đầu gọi)(?!\p{L})/u, 1.02, .95, 'nervous and shy, small stumbles'],
+    [/(?<!\p{L})(?:nhớ|mong|chờ (?:mãi|cả|lâu)|đợi (?:mãi|cả|lâu))(?!\p{L})/u, .97, .95, 'longing, softening at the end'],
+    [/(?<!\p{L})(?:vui|phấn khích|hào hứng|ăn mừng|thắng|tin tốt|khoe)(?!\p{L})/u, 1.06, 1.06, 'excited, smiling, bright energy'],
+    [/(?<!\p{L})(?:trêu|đùa|cười|tinh nghịch|nghịch)(?!\p{L})/u, 1.02, 1, 'playful, a grin in the voice'],
+    [/(?<!\p{L})(?:buồn|trống rỗng|thất vọng|hụt hẫng|cô đơn)(?!\p{L})/u, .95, .92, 'sad, subdued, slow to answer'],
+    [/(?<!\p{L})(?:mệt|kiệt sức|đuối|rã rời|vừa tan làm)(?!\p{L})/u, .95, .93, 'tired, sentences trailing off'],
+    [/(?<!\p{L})(?:có lỗi|hối hận|xin lỗi|ăn năn|chột dạ|giấu)(?!\p{L})/u, .98, .94, 'guilty, hesitant, choosing words'],
+    [/(?<!\p{L})(?:bình thản|thư giãn|thong thả|nhàn|rảnh)(?!\p{L})/u, .98, 1, 'relaxed, easygoing'],
+    [/(?<!\p{L})(?:nghiêm túc|quyết tâm|dứt khoát|có chuyện quan trọng)(?!\p{L})/u, .98, 1.02, 'serious, steady and deliberate'],
+    [/(?<!\p{L})(?:dịu dàng|dỗ|an ủi|quan tâm|chiều)(?!\p{L})/u, .97, .95, 'tender, caring, reassuring'],
+    [/(?<!\p{L})(?:lạnh nhạt|xa cách|thờ ơ|chán)(?!\p{L})/u, .99, .98, 'distant, giving little away'],
+    [/(?<!\p{L})(?:khàn)(?!\p{L})/u, .97, .92, 'slightly hoarse'],
+    [/(?<!\p{L})(?:nói nhỏ)(?!\p{L})/u, 1, .8, 'speaking softly']];
   function wayOf(w) {
-    if (!w || typeof w !== 'object') return null; let sp = { slow: .87, fast: 1.17 }[w.pace] || 1, rate = { low: .955, high: 1.045 }[w.pitch] || 1, vol = { soft: .78, loud: 1.15 }[w.volume] || 1; const st = String(w.state || '').normalize('NFC').toLowerCase().slice(0, 80), hit = STATE.find(x => x[0].test(st));
-    const cue = [hit && hit[4], w.pace === 'slow' && 'speaking slowly, unhurried', w.pace === 'fast' && 'speaking fast, words tumbling out', w.pitch === 'low' && 'low, deep voice', w.pitch === 'high' && 'slightly high-pitched, bright voice', w.volume === 'soft' && !hit && 'speaking softly', w.volume === 'loud' && 'loud and clear'].filter(Boolean).slice(0, 3).join(', '); if (hit) { sp *= hit[1]; rate *= hit[2]; vol *= hit[3]; }
+    if (!w || typeof w !== 'object') return null; let sp = { slow: .95, fast: 1.08 }[w.pace] || 1, rate = w.mine ? { low: .965, high: 1.035 }[w.pitch] || 1 : 1, vol = { soft: .9, loud: 1.1 }[w.volume] || 1; const st = String(w.state || '').normalize('NFC').toLowerCase().slice(0, 80), hits = [PLACE.find(x => x[0].test(st)), MOOD.find(x => x[0].test(st))].filter(Boolean);
+const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace === 'fast' && 'speaking fast'].filter(Boolean).slice(0, 3).join(', '); for (const x of hits) { sp *= x[1]; vol *= x[2]; } sp = Math.min(1.14, Math.max(.88, sp)); vol = Math.min(1.2, Math.max(.7, vol));
     /* phát nhanh chậm để đổi cao độ thì tốc độ nói bù lại cho khớp */
     return cue || sp !== 1 ? { sp: Math.round(Math.min(1.4, Math.max(.7, sp / rate)) * 100) / 100, say: sp, rate, vol, cue, slow: w.pace === 'slow', fast: w.pace === 'fast' } : null;
   }
-  const inWay = (u, way) => (way && way.cue ? { ...u, text: br(way.cue) + ' ' + u.text, st: way.slow ? Math.max(1, u.st) : u.st } : u);
+  /* Nhanh chậm mà không đổi cao độ: cắt tiếng thành khung ngắn rồi ghép chồng ở chỗ khớp sóng nhất */
+  function stretch(au, sp) {
+    if (!sp || Math.abs(sp - 1) < .02 || au.duration < .09) return au; const sr = au.sampleRate, N = Math.round(sr * .04) & ~1, H = N / 2, tol = Math.round(sr * .009), x = au.getChannelData(0), n = x.length, len = Math.floor(n / sp), at = [];
+    let prev = 0; for (let o = 0, k = 0; o < len; o += H, k++) {
+      const want = Math.min(n - N, Math.max(0, Math.round(k * H * sp))); if (!k || n < N * 2) { at.push(prev = want); continue; }
+      const ref = prev + H; let best = want, top = -Infinity; for (let c = Math.max(0, want - tol); c <= Math.min(n - N, want + tol); c += 6) { let e = 0, p = 1e-9; for (let i = 0; i < H; i += 6) { const a = x[ref + i] || 0, b = x[c + i]; e += a * b; p += b * b; } e /= Math.sqrt(p); if (e > top) { top = e; best = c; } } at.push(prev = best);
+    }
+    const out = ac.createBuffer(au.numberOfChannels, len, sr);
+    for (let ch = 0; ch < au.numberOfChannels; ch++) { const a = au.getChannelData(ch), d = out.getChannelData(ch); at.forEach((p, k) => { const o = k * H; for (let i = 0; i < N && o + i < len; i++) { const w = i < H ? (k ? .5 - .5 * Math.cos(Math.PI * i / H) : 1) : .5 + .5 * Math.cos(Math.PI * (i - H) / H); d[o + i] += (a[p + i] || 0) * w; } }); }
+    return out;
+  }
+  const native = v => isVN(v.id) || cfg.model !== FREE;                 // máy chủ tự đổi được tốc độ
+  /* Khi gọi: giữ đúng chất giọng đã chọn. Bỏ các lời dặn làm giọng trầm, khàn, đục; giữ cảm xúc, nhịp, hơi thở, tiếng cười */
+  const TIMBRE = /(?<![a-z])(?:low(?:er|ered|ering)?|deep(?:er|ly)?|husky|hoarse(?:ly)?|rasp(?:y|ing)|gravelly|rough|muffled|whisper(?:s|ed|ing)?|breathy|velvety|murmur(?:ing)?|mumbl(?:ing|ed)|flat|monotone|dull|hollow|heavy|dark|barely (?:audible|above|a whisper)|under (?:his|her|the|their)? ?breath|close to the (?:mic|ear)|very close|pitch drop\w*|voice drop\w*|dropp(?:ing|ed)|drawl|nasal|congested|pressed|growl\w*|half awake|drowsy|pillow)(?![a-z])/i;
+  const trueVoice = x => x.replace(/\[([^\]]+)\]\s*/g, (w, a) => { if (!TIMBRE.test(a)) return w; const l = a.split(/,\s*/).filter(p => !TIMBRE.test(p)); return l.length ? `[${l.join(', ')}] ` : ''; });
+  const fluent = x => { let dots = 0; return x.replace(/\[(?:long-)?break\]\s*/g, (w, i, a) => (/[。！？!?.”"]\s*$/.test(a.slice(0, i)) ? '[break] ' : '')).replace(/(?:\[break\]\s*){2,}/g, '[break] ').replace(/…+|\.{3,}/g, (w, i, a) => { const end = !/[\p{L}\p{N}]/u.test(a.slice(i + w.length).replace(/^\s*\[[^\]]*\]/, '').slice(0, 2)); return end || !dots++ ? '…' : /[\u3040-\u30ff\u4e00-\u9fff]/.test(a) ? '，' : ', '; }); };
+  const inWay = (u, way) => (way && way.cue ? { ...u, text: br(way.cue) + ' ' + u.text } : u);
+  /* Chia lời thành đoạn và xin giọng luôn. Không cắt giữa câu nào. */
+  function planOut(q, v, urgent) {
+    const src = (Array.isArray(q.items) ? q.items : []).slice(0, 20), ls = actOut(src.map((x, i) => ({ ...spokenOf(x || {}, v), i })).filter(x => x.text), v, norm(q.name || '')), way = cfg.feel === false ? null : wayOf(q.way), o = { v, ls, way, at: Date.now() }; if (!ls.length || !useFish(v)) return o;
+    const room = isVN(v.id) ? 880 : ls[0].lang === 'zh' || ls[0].lang === 'ja' || ls[0].lang === 'ko' ? 90 : 220, gs = []; for (const x of ls) { const g = gs[gs.length - 1]; if (g && g[0].lang === x.lang && g.reduce((n, y) => n + y.text.length, 0) + x.text.length <= (q.tel && gs.length === 1 ? room / 3 : room)) g.push(x); else gs.push([x]); }
+    o.gs = gs; o.srv = way && native(v) ? way.sp : 1; const same = u => (q.tel ? { ...u, st: 0, rest: [], text: fluent(cfg.tone ? u.text : trueVoice(u.text)) } : u); o.us = gs.map(g => inWay(same(joinOut(g, v)), way)); o.clips = o.us.map((u, i) => fishClip(u.text, gs[i][0].lang, v.id, urgent && i === 0, o.srv)); o.clips.forEach(p => p.catch(() => {})); return o;
+  }
+  const plans = new Map();
   async function sayOut(q) {
     const out = (st, i = 0, msg = '') => D.dispatchEvent(new CustomEvent('ggdoc:state', { detail: JSON.stringify({ id: q.id, st, i, msg }) }));
-    stop(); const tk = token, v = voiceNamed(q.name, q.path), src = (Array.isArray(q.items) ? q.items : []).slice(0, 20), ls = actOut(src.map((x, i) => ({ ...spokenOf(x || {}, v), i })).filter(x => x.text), v, norm(q.name || ''));
-    if (!ls.length) return out('error', 0, 'Không có lời thoại nào để đọc.'); telNow = !!q.tel; const way = cfg.feel === false ? null : wayOf(q.way); out('load');
+    stop(); const tk = token, v = voiceNamed(q.name, q.path), old = plans.get(q.id); plans.delete(q.id);
+    const plan = old && old.v?.id === v?.id && Date.now() - old.at < 12e4 ? old : planOut(q, v, true), { ls, way, gs, us, clips, srv } = plan;
+    if (!ls.length) return out('error', 0, 'Không có lời thoại nào để đọc.'); telNow = !!q.tel; out('load'); if (plan === old) { await new Promise(z => setTimeout(z, way?.slow ? 380 : way?.fast ? 40 : 170)); if (tk !== token) return out('stop'); }
     try {
       let msg = '', left = ls;
       if (useFish(v)) {
-        // Chia thành đoạn vừa phải: đoạn đầu ngắn cho kịp lượt nói, các đoạn sau tạo song song
-        const room = isVN(v.id) ? 880 : ls[0].lang === 'zh' || ls[0].lang === 'ja' || ls[0].lang === 'ko' ? 90 : 220, gs = []; for (const x of ls) { const g = gs[gs.length - 1]; if (g && g[0].lang === x.lang && g.reduce((n, y) => n + y.text.length, 0) + x.text.length <= (q.tel && gs.length === 1 ? room / 3 : room)) g.push(x); else gs.push([x]); }
-        const us = gs.map(g => inWay(joinOut(g, v), way)), clips = us.map((u, i) => fishClip(u.text, gs[i][0].lang, v.id, i === 0, way?.sp)); clips.forEach(p => p.catch(() => {})); setState('load');
+        setState('load');
         for (let k = 0; k < gs.length; k++) {
           let b; try { b = await clips[k]; } catch (e) { if (tk !== token) return; msg = e.code === -2 ? 'Fish đang nghỉ một lát.' : e.message; break; } if (tk !== token) return;
-          setState('play'); out('play', gs[k][0].i); await playBuf(b, tk, us[k].w, 0, n => out('play', gs[k][n].i), us[k].st, us[k].rest, way); if (tk !== token) return; left = ls.slice(ls.indexOf(gs[k][gs[k].length - 1]) + 1); if (left.length) await new Promise(z => setTimeout(z, us[k].st > 1 ? 650 : way?.fast ? 60 : way?.slow ? 520 : 260));
+          setState('play'); out('play', gs[k][0].i); await playBuf(b, tk, us[k].w, 0, n => out('play', gs[k][n].i), us[k].st, us[k].rest, way, way && srv === 1 ? way.sp : 1); if (tk !== token) return; left = ls.slice(ls.indexOf(gs[k][gs[k].length - 1]) + 1); if (left.length) await new Promise(z => setTimeout(z, us[k].st > 1 ? 650 : way?.fast ? 60 : way?.slow ? 520 : 260));
         }
       }
       for (const x of left) { if (tk !== token) return; setState('play'); out('play', x.i, msg); msg = ''; const pf = phoneFeel(x.cues.join()); await playPhone(x.text, x.lang, tk, way ? [pf[0] * way.say, Math.min(1.6, Math.max(.6, pf[1] * way.rate ** 3)), Math.min(1, pf[2] * way.vol)] : pf); await new Promise(z => setTimeout(z, way?.fast ? 60 : way?.slow ? 480 : 250)); }
@@ -2088,13 +2194,15 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
   heed('ggdoc:say', q => { if (typeof q.id === 'string') sayOut(q); });
   // Tạo sẵn câu bắt máy trong lúc còn đổ chuông
   heed('ggdoc:warm', q => {
-    const v = voiceNamed(q.name, q.path); if (!useFish(v)) return; const keep = mood; mood = { ...mood };
-    try { const ls = actOut((Array.isArray(q.items) ? q.items : []).slice(0, 2).map((x, i) => ({ ...spokenOf(x || {}, v), i })).filter(x => x.text), v, norm(q.name || '')); const way = cfg.feel === false ? null : wayOf(q.way); if (ls.length) fishClip(inWay(joinOut(ls, v), way).text, ls[0].lang, v.id, false, way?.sp).catch(() => {}); } catch {} mood = keep;
+    const v = voiceNamed(q.name, q.path); if (!useFish(v)) return;
+    if (q.id) { plans.set(q.id, planOut(q, v, true)); while (plans.size > 12) plans.delete(plans.keys().next().value); return; }   // câu xếp hàng sau câu đang nói
+    const keep = mood; mood = { ...mood };
+    try { const ls = actOut((Array.isArray(q.items) ? q.items : []).slice(0, 2).map((x, i) => ({ ...spokenOf(x || {}, v), i })).filter(x => x.text), v, norm(q.name || '')); const way = cfg.feel === false ? null : wayOf(q.way); if (ls.length) fishClip(inWay(q.way ? { ...joinOut(ls, v), text: fluent(cfg.tone ? joinOut(ls, v).text : trueVoice(joinOut(ls, v).text)) } : joinOut(ls, v), way).text, ls[0].lang, v.id, false, way && native(v) ? way.sp : 1).catch(() => {}); } catch {} mood = keep;
   });
   heed('ggdoc:stop', () => { if (!Q && busy()) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.19.0');
+  D.documentElement.setAttribute('data-ggdoc', '2.25.0');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); } catch {}
