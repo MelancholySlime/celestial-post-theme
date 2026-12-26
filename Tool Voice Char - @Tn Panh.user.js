@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.27.0
+// @version      2.28.0
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -1105,7 +1105,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
       if (cfg.tel && (telNow || Q?.ls[Q.i]?.call)) { let n = g; for (const [ty, f] of [['highpass', 230], ['lowpass', 5200], ['lowpass', 5200]]) { const q = ac.createBiquadFilter(); q.type = ty; q.frequency.value = f; n.connect(q); n = q; } const up = ac.createGain(); up.gain.value = 1.35; n.connect(up); up.connect(ac.destination); } else g.connect(ac.destination);
       g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .015); if (len > .2) { g.gain.setValueAtTime(vol, t0 + len - .05); g.gain.linearRampToValueAtTime(0, t0 + len); }   // vào ra êm, không bị lụp bụp
       if (onPart) for (let k = from + 1; k < cuts.length; k++) ts.push(setTimeout(() => { if (tk === token) onPart(k); }, (cuts[k] - off) / rate * 1000));
-      const fin = () => { ts.forEach(clearTimeout); stopNow = null; r(); }; s.onended = fin; stopNow = () => { try { s.stop(); } catch {} fin(); }; s.start(t0, off);
+      const fin = () => { ts.forEach(clearTimeout); stopNow = null; yieldNow = null; setTimeout(() => { try { g.disconnect(); } catch {} }, 60); r(); }; yieldNow = () => { const c = cuts.find((x, i) => i > from && t0 + (x - off) / rate > ac.currentTime + .06); if (c) try { s.stop(t0 + (c - off) / rate); } catch {} }; s.onended = fin; stopNow = () => { try { s.stop(); } catch {} fin(); }; s.start(t0, off);
     });
   }
   /* ---------- Phát ngay trong lúc Fish còn đang tạo (dùng cho cuộc gọi) ----------
@@ -1155,6 +1155,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     if (pipeOk(v) && !jobs.has(k)) { const p = pipeTo(text, lang, v.id, sp, k); try { await p.ready; if (keep) (async () => { while (!p.done) await new Promise(z => setTimeout(z, 200)); if (!p.err) putClip(k, wavOf(p)); })(); return { pipe: p }; } catch (e) { if (e.code === 401 || e.code === 402 || e.code === 429) throw e; } }
     return { buf: await fishClip(text, lang, v.id, true, sp) };
   }
+  let sayId = '', yieldId = '', yieldNow = null;                  // người nghe đã nói chen: dứt câu đang đọc rồi nhường
   let lag = .3;                                                  // đệm trước bao nhiêu giây; mạng chập chờn thì tự tăng
   /* Trả về số lần bị hụt tiếng */
   async function playPipe(p, tk, w, onPart, way, lang) {
@@ -1176,9 +1177,13 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
           const s = ac.createBufferSource(); s.buffer = b; s.connect(out); next = Math.max(next, ac.currentTime + .01); next = Math.round(next * R) / R; s.start(next); next += m / R; pos += m * step; live.add(s); s.onended = () => live.delete(s);
         } else if (p.done) { if (ac.currentTime >= next - .02) return p.err ? Promise.reject(p.err) : gaps; }
       }
+      if (on && yieldId === sayId && sayId && w.length > 1 && p.done && !p.err) {
+        cuts = cuts || cutsOf({ getChannelData: () => p.buf.subarray(0, p.n), sampleRate: p.sr, duration: long() }, w); const at = c => next - (pos - c * p.sr) / step / R, c = cuts.find((x, i) => i && at(x) > ac.currentTime + .06);
+        if (c) { const T = at(c); for (const s of live) try { s.stop(T); } catch {} while (ac.currentTime < T && !dead && tk === token) await nap(20); return gaps; }
+      }
       if (on && w.length > 1) { if (p.done && !cuts) cuts = cutsOf({ getChannelData: () => p.buf.subarray(0, p.n), sampleRate: p.sr, duration: long() }, w); const heard = (pos - Math.max(0, next - ac.currentTime) * R * step) / p.sr, sum = w.reduce((a, b) => a + b, 0), tot = Math.max(guess, long()); while (part < w.length - 1 && heard >= (cuts ? cuts[part + 1] : tot * w.slice(0, part + 1).reduce((a, b) => a + b, 0) / sum)) onPart(++part); }
       await nap(on ? 50 : 30);
-    } } finally { stopNow = null; }
+    } } finally { stopNow = null; if (!gaps && on) lag = Math.max(.25, lag * .6); setTimeout(() => { try { out.disconnect(); } catch {} }, 400); }
   }
   const synth = W.speechSynthesis;
   try { synth?.getVoices(); } catch {}
@@ -2258,7 +2263,7 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
   const plans = new Map();
   async function sayOut(q) {
     const out = (st, i = 0, msg = '', more = {}) => D.dispatchEvent(new CustomEvent('ggdoc:state', { detail: JSON.stringify({ id: q.id, st, i, msg, ...more }) }));
-    stop(); const tk = token, v = voiceNamed(q.name, q.path), old = plans.get(q.id); plans.delete(q.id);
+    stop(); const tk = token, v = voiceNamed(q.name, q.path), old = plans.get(q.id); plans.delete(q.id); sayId = q.id; yieldId = '';
     const plan = old && old.v?.id === v?.id && Date.now() - old.at < 12e4 ? old : planOut(q, v, true), { ls, way, gs, us, clips, srv } = plan;
     if (!ls.length) return out('error', 0, 'Không có lời thoại nào để đọc.'); telNow = !!q.tel; out('load'); const T0 = Date.now(), info = { ms: 0, gaps: 0, live: false }; if (plan === old) { await new Promise(z => setTimeout(z, way?.slow ? 300 : way?.fast ? 40 : 120)); if (tk !== token) return out('stop'); }
     try {
@@ -2267,10 +2272,10 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
         setState('load');
         for (let k = 0; k < gs.length; k++) {
           let b; try { b = await clips[k]; } catch (e) { if (tk !== token) return; msg = e.code === -2 ? 'Fish đang nghỉ một lát.' : e.message; break; } if (tk !== token) return;
-          setState('play'); out('play', gs[k][0].i); if (!k) info.ms = Date.now() - T0; if (b.pipe) { info.live = true; try { info.gaps += await playPipe(b.pipe, tk, us[k].w, n => out('play', gs[k][n].i), way, gs[k][0].lang); } catch (e) { if (tk !== token) return; if (e.code === -3) throw e; } } else await playBuf(b.buf, tk, us[k].w, 0, n => out('play', gs[k][n].i), us[k].st, us[k].rest, way, q.tel ? 1 : way && srv === 1 ? way.sp : 1); if (tk !== token) return; left = ls.slice(ls.indexOf(gs[k][gs[k].length - 1]) + 1); if (left.length) await new Promise(z => setTimeout(z, us[k].st > 1 ? 650 : way?.fast ? 60 : way?.slow ? 520 : 260));
+          setState('play'); out('play', gs[k][0].i); if (!k) info.ms = Date.now() - T0; if (b.pipe) { if (!k && b.pipe.first) info.fish = b.pipe.first - b.pipe.at; info.live = true; try { info.gaps += await playPipe(b.pipe, tk, us[k].w, n => out('play', gs[k][n].i), way, gs[k][0].lang); } catch (e) { if (tk !== token) return; if (e.code === -3) throw e; } } else await playBuf(b.buf, tk, us[k].w, 0, n => out('play', gs[k][n].i), us[k].st, us[k].rest, way, q.tel ? 1 : way && srv === 1 ? way.sp : 1); if (tk !== token) return; if (yieldId === q.id) { left = []; break; } left = ls.slice(ls.indexOf(gs[k][gs[k].length - 1]) + 1); if (left.length) await new Promise(z => setTimeout(z, us[k].st > 1 ? 650 : way?.fast ? 60 : way?.slow ? 520 : 260));
         }
       }
-      for (const x of left) { if (tk !== token) return; setState('play'); out('play', x.i, msg); msg = ''; const pf = phoneFeel(x.cues.join()); await playPhone(x.text, x.lang, tk, way ? [pf[0] * way.say, Math.min(1.6, Math.max(.6, pf[1] * way.rate ** 3)), Math.min(1, pf[2] * way.vol)] : pf); await new Promise(z => setTimeout(z, way?.fast ? 60 : way?.slow ? 480 : 250)); }
+      for (const x of left) { if (tk !== token) return; if (yieldId === q.id) break; setState('play'); out('play', x.i, msg); msg = ''; const pf = phoneFeel(x.cues.join()); await playPhone(x.text, x.lang, tk, way ? [pf[0] * way.say, Math.min(1.6, Math.max(.6, pf[1] * way.rate ** 3)), Math.min(1, pf[2] * way.vol)] : pf); await new Promise(z => setTimeout(z, way?.fast ? 60 : way?.slow ? 480 : 250)); }
       if (tk === token) out('done', 0, '', info);
     } catch (e) { if (tk === token) out('error', 0, e.message || 'Không phát được.'); }
     finally { if (tk === token) { telNow = false; setState('idle'); } else out('stop'); }
@@ -2282,6 +2287,7 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
   });
   // Tool Chat & Call hỏi char nói tiếng gì
   heed('ggdoc:ask', q => { const v = voiceNamed(q.name, q.path); if (v) D.dispatchEvent(new CustomEvent('ggdoc:info', { detail: JSON.stringify({ name: q.name, lang: v.lang || '' }) })); });
+  heed('ggdoc:yield', q => { if (q.id && q.id === sayId) { yieldId = sayId; yieldNow?.(); } });
   heed('ggdoc:say', q => { if (typeof q.id === 'string') sayOut(q); });
   // Tạo sẵn câu bắt máy trong lúc còn đổ chuông
   heed('ggdoc:warm', q => {
@@ -2292,7 +2298,7 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
   heed('ggdoc:stop', () => { if (!Q && busy()) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.27.0');
+  D.documentElement.setAttribute('data-ggdoc', '2.28.0');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); } catch {}

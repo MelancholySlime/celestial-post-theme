@@ -2,7 +2,7 @@
 // @name         Tool Chat & Call - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      3.10.0
+// @version      3.11.0
 // @description  Nhắn tin, gọi điện với char, char cũng tự nhắn cho bạn. Giao diện như ứng dụng nhắn tin, gọi điện và ghi âm nghe được khi có Tool Voice Char. Chạy trên Google AI Studio, không cần API
 // @match        https://aistudio.google.com/*
 // @grant        GM_getValue
@@ -12,11 +12,11 @@
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
-/* Tool Chat & Call v3.10.0 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
+/* Tool Chat & Call v3.11.0 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
 (() => {
 const main = PRE => {
   if (document.documentElement.hasAttribute('data-ggmsg-app')) return;
-  document.documentElement.setAttribute('data-ggmsg-app', '3.10.0');
+  document.documentElement.setAttribute('data-ggmsg-app', '3.11.0');
 
   /* ================= Lưu trữ ================= */
   const NS = 'ggmsg:';
@@ -489,9 +489,19 @@ Phẳng: "我很想你。" Thật: "[bật hơi cười khẽ qua mũi] 没事�
   const FOLLOW = t => `delivery_delay_sec và typing_gap_ms theo tính cách, từ 1 đến 60 giây. followups: tin ${t.name} tự nhắn nếu user im lặng, ${speed() === 'off' ? 'tối đa 2 mốc' : 'chỉ 1 mốc, 1 đến 2 tin ngắn'}, theo proactive_level (none thì []), nội dung khớp giờ lúc tới. Đang bận, ngủ, học mà không gấp: should_send = false, tin trả lời lúc rảnh để trong followups.
 Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng incoming_call, trong messages hoặc followups. playful thì thỉnh thoảng gọi, urgent_only thì chỉ khi lo, gấp hay chuyện khó nói bằng chữ, never thì không.`;
   /* Lần đầu và cứ vài lượt thì dặn kỹ, các lượt giữa chỉ nhắc ngắn để đỡ tốn chữ */
+  const brief = t => call.st === 'on' && call.said && call.okd && !!t.prof && !relay(t) && (call.told || 0) % 10 !== 0;
+  function callBrief(t) {
+    const w = wayOf(t).talk, k = tongue(t), g = TONGUE[k], n = t.name, now = call.state;
+    return `Vẫn trong cuộc gọi, theo đúng các luật gọi điện ở trên${now ? `, hoàn cảnh: ${now}` : ''}. ${n} đáp ngay lời user vừa nói, ${w === 'chatty' ? '3 đến 5 câu' : w === 'quiet' ? '1 đến 2 câu ngắn' : '1 đến 3 câu'}, không lặp ý cũ.${g && k !== 'vi' ? ` Nói thuần ${g[1]}, mỗi câu kèm bản dịch tiếng Việt trong (...) ở cuối.` : ''} Sắc giọng hợp đúng lúc này, không diễn quá. Chỉ trả về JSON này, không thêm khóa khác:
+\`\`\`json
+{ "messages": [{ "type": "voice", "voice": { "transcript": "[sắc giọng] lời nói${g && k !== 'vi' ? ' (bản dịch)' : ''}", "tone_hint": "" } }], "if_silent": [{ "after_sec": 8, "transcript": "" }] }
+\`\`\`
+Chào tạm biệt để cúp máy thì thêm "hang_up": true. Hoàn cảnh hay tâm trạng đổi hẳn thì thêm "voice_state".`;
+  }
   function replyMsg(t, l) {
     const miss = relay(t) ? [] : missed(t);
     if (miss.length) l = [...miss.filter(m => !l.some(y => y.id === m.id)), ...l].sort((a, b) => a.at - b.at);
+    if (talking(t, l) && brief(t)) return [RMARK, talk(t, l), callBrief(t)].join('\n\n');
     if (talking(t, l)) return [RMARK, talk(t, l), `trigger: phone_call. ${ctx(t, !t.prof || t.sent === sentKey(t))}`, (relay(t) || !t.prof || call.st === 'dial') && HUMAN(t.name).replace('đang gõ điện thoại', 'đang nói chuyện điện thoại'),
       `CUỘC GỌI\n- User đang nói chuyện điện thoại với ${t.name}, hai bên nghe giọng nhau. Các dòng "User" ở trên là lời user nói.\n${call.st === 'dial' && call.hello ? `- User vừa gọi tới. ${t.name} đã bắt máy và vừa nói: "${call.hello}". Nói tiếp ngay sau đó, không chào lại. Người nói nhiều thì nói luôn vào chuyện.\n` : call.st === 'dial' ? `- User vừa gọi tới. Bắt máy thì nói câu đầu tiên. Đang bận, đang ngủ hoặc không muốn nghe thì should_send = false.\n` : ''}- messages: các câu nói liền nhau, mỗi câu một phần tử, như nói thật, có thể ngập ngừng, bỏ dở. Số câu theo cách nói của ${t.name} ở dưới.\n- ${SPOKEN}\n- ${t.name} muốn dừng cuộc gọi thì chào theo tính cách rồi đặt hang_up = true.\n- Câu nói phải ăn nhập với lời user vừa nói và chuyện đang diễn ra, không trả lời chung chung.`,
       callWay(t), !relay(t) && tailOut(t), call.said ? 'Vẫn theo phần DIỄN GIỌNG đã dặn đầu cuộc gọi: chỉ dẫn [...] ngay trước chữ, cảm xúc nối từ câu trước.' : ACTING,
@@ -897,8 +907,10 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     setJob({ id: uid(), kind: 'story', tid: t.id, text, ids: l.map(m => m.id), ts: Date.now(), n, path: path() }); open(false);
   }
   function slowNote() {
-    const c = clock, z = c.done || 0; if (!c.ask || !c.run || !z) return ''; const f = x => (Math.max(0, x) / 1000).toFixed(1).replace('.', ',') + ' giây', a = c.first || z, b = c.msg || z;
-    return `Lượt gần nhất${fastOn()?.to ? ` (${fastOn().to})` : ''}: chuẩn bị ${f(c.run - c.ask)}, đợi AI bắt đầu viết ${f(a - c.run)}, viết tin đầu ${f(b - a)}, viết nốt ${f(z - b)}.${voiceSpeed ? ` Giọng khi gọi: đợi ${f(voiceSpeed.ms)}, hụt ${voiceSpeed.gaps} lần, ${voiceSpeed.live ? 'phát ngay khi đang tạo' : 'tải xong mới phát'}.` : ''}`;
+    const c = clock, z = c.done || 0, f = x => (Math.max(0, x) / 1000).toFixed(1).replace('.', ',') + ' giây', a = c.first || z, b = c.msg || z, m = callLog.length, y = callLog[m - 1], v = voiceSpeed, turn = x => `AI viết ${f(x.a)}, ra tiếng sau ${f(x.v)}`;
+    return [c.ask && c.run && z && `Lượt gần nhất${fastOn()?.to ? ` (${fastOn().to})` : ''}: chuẩn bị ${f(c.run - c.ask)}, đợi AI bắt đầu viết ${f(a - c.run)}, viết tin đầu ${f(b - a)}, viết nốt ${f(z - b)}.`,
+      v && `Giọng khi gọi: đợi ${f(v.ms)}, Fish gửi tiếng đầu sau ${v.fish ? f(v.fish) : 'chưa rõ'}, hụt ${v.gaps} lần, ${v.live ? 'phát ngay khi đang tạo' : 'tải xong mới phát'}.`,
+      m && `Cuộc gọi gần nhất: lượt 1 ${turn(callLog[0])}${m > 1 ? `; lượt ${m} ${turn(y)}` : ''}.`].filter(Boolean).join(' ');
   }
   /* Chat dài thì AI phải đọc lại hết trước mỗi câu trả lời */
   const heavy = () => { const m = [...document.querySelectorAll('ms-toolbar,ms-token-count,.token-count,header,[class*=token]')].map(e => e.textContent.match(/([\d.,]{5,})\s*tokens/i)).find(Boolean), n = m ? +m[1].replace(/\D/g, '') : 0; return n >= 3e4 ? `${Math.round(n / 1000)} nghìn token` : ''; };
@@ -970,9 +982,10 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
 
   /* ================= Giọng nói: nhờ Tool Voice Char đọc hộ ================= */
   const canSay = () => document.documentElement.hasAttribute('data-ggdoc'), send2 = (n, o) => document.dispatchEvent(new CustomEvent('ggdoc:' + n, { detail: JSON.stringify(o) }));
+  let callLog = [];                                                // từng lượt của cuộc gọi gần nhất: { a: đợi AI viết, v: đợi ra tiếng }
   let voiceSpeed = null;                                           // lượt nói gần nhất trong cuộc gọi: đợi giọng bao lâu, hụt mấy lần
   let voiceJob = null;                                             // { id, on(st, i, msg) }
-  document.addEventListener('ggdoc:state', e => { let o; try { o = JSON.parse(e.detail); } catch { return; } if (!voiceJob || !o || o.id !== voiceJob.id) return; const f = voiceJob; f.heard = true; if (/done|stop|error/.test(o.st)) voiceJob = null; if (o.st === 'done' && +o.ms >= 0 && call) voiceSpeed = { ms: +o.ms, gaps: +o.gaps || 0, live: !!o.live }; f.on(o.st, +o.i || 0, str(o.msg, 200)); });
+  document.addEventListener('ggdoc:state', e => { let o; try { o = JSON.parse(e.detail); } catch { return; } if (!voiceJob || !o || o.id !== voiceJob.id) return; const f = voiceJob; f.heard = true; if (/done|stop|error/.test(o.st)) voiceJob = null; if (o.st === 'done' && +o.ms >= 0 && call) voiceSpeed = { ms: +o.ms, gaps: +o.gaps || 0, live: !!o.live, fish: +o.fish || 0 }; f.on(o.st, +o.i || 0, str(o.msg, 200)); });
   const outWay = (t, tel) => { const w = wayOf(t); return { pace: w.pace, pitch: w.pitch, mine: !!(t.wayMy || {}).pitch, volume: w.volume, state: tel && call && call.tid === t.id ? call.state || '' : '' }; };
   function speakOut(t, items, tel, on, sid) { tellWho(t); const id = sid || uid(), v = { id, on }; const old = voiceJob; voiceJob = v; if (old) old.on('stop', 0, ''); send2('say', { id, name: t.name, path: t.path, tel, way: outWay(t, tel), items: items.map(m => ({ text: m.text, tone: m.tone })) }); setTimeout(() => { if (voiceJob === v && !v.heard) { voiceJob = null; on('error', 0, 'Đọc Thoại chưa phản hồi. Hãy tải lại trang.'); } }, 2500); }
   function hush() { const v = voiceJob; voiceJob = null; if (v) { send2('stop', {}); v.on('stop', 0, ''); } }
@@ -1044,7 +1057,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     let l = (plainL || arr(o.messages).slice(j.got || 0).map(m => readMsg(t, m))).filter(m => m && m.text && (!m.k || m.k === 'voice') && !META.test(m.text)).slice(0, 6); if (o.should_send === false) l = [];
     if (c.st === 'dial' && c.hello) pickUp(); takeTongue(t.id, o); keepHello(t.id, o);
     if (c.st === 'dial') { if (!l.length) { const why = REASON[o.gate_reason]; edit(t.id, x => { x.msgs = x.msgs.filter(m => m.cid !== c.cid); x.msgs.push({ id: uid(), at: Date.now(), from: 'char', k: 'call', none: true, shown: true, read: true, used: true }); }); bell(false); call = null; callEl.hidden = true; toast(`${t.name} không bắt máy${why ? ', ' + why : ''}`); view = 'chat'; tid = t.id; if (isOpen()) render(true); else open(true); return; } connect(); }
-    c.bye = o.hang_up === true && byeOk(c, [...arr(o.messages).map(m => str(((m || {}).voice || {}).transcript || (m || {}).text, 500)), ...l]); if (typeof o.voice_state === 'string') c.state = o.voice_state.slice(0, 80); c.sil = c.bye ? [] : readSil(byId(t.id), o); c.idle = 0; if (!l.length) { if (!c.talk && c.bye) mayBye(c); return drawCall(); } callSay(t, l);
+    c.bye = o.hang_up === true && byeOk(c, [...arr(o.messages).map(m => str(((m || {}).voice || {}).transcript || (m || {}).text, 500)), ...l]); if (typeof o.voice_state === 'string') c.state = o.voice_state.slice(0, 80); c.sil = c.bye ? [] : readSil(byId(t.id), o); c.idle = 0; c.okd = !!l.length || (j.got || 0) > 0; if (!l.length) { if (!c.talk && c.bye) mayBye(c); return drawCall(); } callSay(t, l);
   }
   function callSay(t, l) {
     const c = call; l = l.filter(m => m.text && (!m.k || m.k === 'voice')); if (!l.length) return; if (c.st === 'dial') { if (c.hello) pickUp(); else connect(); }
@@ -1057,14 +1070,17 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
   const byeOk = (c, l) => { const me = [...c.lines].reverse().find(x => x.me)?.text || ''; return FAREWELL.test(me) || FAREWELL.test(l.slice(-2).map(x => x.text || x).join(' ')) || FAREWELL.test(c.lines.slice(-2).filter(x => !x.me).map(x => x.text).join(' ')); };
   const mayBye = c => { if (call !== c || !c.bye) return; if (c.talk || getJob()?.call || callEl.querySelector('textarea')?.value.trim() || c.q.length) { setTimeout(() => mayBye(c), 1200); return; } hangUp('char'); };
   /* Câu tới trong lúc char đang nói: xin giọng ngay để đọc nối liền, không đợi câu trước xong mới xin */
-  function lineUp(c, ln) { const t = byId(c.tid), sid = uid(); c.q.push({ ln, sid }); if (t && canSay() && !c.mute) { tellWho(t); send2('warm', { id: sid, tel: true, name: t.name, path: t.path, way: outWay(t, true), items: ln.map(m => ({ text: m.text, tone: m.tone })) }); } }
+  function lineUp(c, ln) {
+    const t = byId(c.tid), sid = uid(), g = c.gen || 0; if (g > (c.talkGen || 0)) { const old = c.q.filter(x => x.g < g); c.q = c.q.filter(x => x.g >= g); for (const x of old) for (const m of x.ln) c.lines.push({ text: m.text }); if (voiceJob) send2('yield', { id: voiceJob.id }); }
+    c.q.push({ ln, sid, g }); if (t && canSay() && !c.mute) { tellWho(t); send2('warm', { id: sid, tel: true, name: t.name, path: t.path, way: outWay(t, true), items: ln.map(m => ({ text: m.text, tone: m.tone })) }); }
+  }
   function utterAll(ln, sid) {
     const c = call; if (!c) return; if (c.talk) { lineUp(c, ln); return; } if (!ln.length) { if (c.bye) mayBye(c); return; }
-    c.talk = true; c.wait = true; let shownN = 0; const t = byId(c.tid), show = i => { c.wait = false; while (shownN <= i && shownN < ln.length) c.lines.push({ text: ln[shownN++].text }); drawCall(); };
+    c.talk = true; c.wait = true; c.talkGen = c.gen || 0; const T1 = clock.msg || clock.done || 0, A1 = clock.run && T1 ? T1 - clock.run : 0, fresh1 = c.logRun !== clock.run; let shownN = 0; const t = byId(c.tid), show = i => { c.wait = false; while (shownN <= i && shownN < ln.length) c.lines.push({ text: ln[shownN++].text }); drawCall(); };
     const over = () => { if (call !== c || !c.talk) return; c.talk = false; show(ln.length - 1); const q = c.q.shift(); if (q) return utterAll(q.ln, q.sid); if (c.bye) setTimeout(() => mayBye(c), 1800); drawCall(); };
     const byText = () => { const step = () => { if (call !== c || !c.talk) return; if (shownN >= ln.length) return over(); show(shownN); setTimeout(step, Math.min(6000, 1100 + bareCue(ln[shownN - 1].text).length * 65)); }; step(); };
     if (!canSay() || c.mute) return byText(); drawCall(); setTimeout(() => { if (call === c && c.talk && !shownN) show(0); }, 7000);
-    speakOut(t, ln, true, (st, i, msg) => { if (call !== c) return; if (msg) toast(msg); if (st === 'play') show(i); else if (st === 'error') byText(); else if (st === 'done' || st === 'stop') over(); }, sid);
+    speakOut(t, ln, true, (st, i, msg) => { if (call !== c) return; if (msg) toast(msg); if (st === 'play') { if (fresh1 && A1 > 0 && c.logRun !== clock.run) { c.logRun = clock.run; callLog = c.log = [...(c.log || []), { a: A1, v: Math.max(0, Date.now() - T1) }].slice(-60); } show(i); } else if (st === 'error') byText(); else if (st === 'done' || st === 'stop') over(); }, sid);
   }
   function hangUp(who) {
     const c = call; if (!c) return; const t = byId(c.tid), now = Date.now(); bell(false); call = null; hush(); callEl.hidden = true; rest(); if (c.state) edit(c.tid, x => (x.states = [...arr(x.states).filter(y => y !== c.state), c.state].slice(-8))); const j = getJob(); if (j && j.call && phase !== 'run') { unfill(j); setJob(null); }
@@ -1080,7 +1096,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
     const c = call; if (!c) { callEl.hidden = true; return; } const t = byId(c.tid); if (!t) { call = null; return; }
     if (fresh) {
       const b = (cls, ic, n, f) => h('button', { class: cls, onclick: f }, h('i', {}, ico(ic, 26)), n), stt = h('p', { class: 'stt', role: 'status' }), cap = h('div', { class: 'cap', 'aria-live': 'polite' }), far = !(t.path === path() || relay(t)) || !load('auto', true);
-      const ta = h('textarea', { rows: 1, placeholder: far ? `Mở cuộc chat của ${t.name} để nói tiếp` : 'Gõ lời bạn nói', 'aria-label': 'Lời bạn nói', disabled: far, onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go1(); } } }), go1 = () => { const x = ta.value.trim(); if (!x || !call || call.st !== 'on') return; call.sil = []; call.push = 0; call.idle = 0; call.bye = false; if (!sayMe(x)) return; call.lines.push({ me: true, text: x }); ta.value = ''; drawCall(); };
+      const ta = h('textarea', { rows: 1, placeholder: far ? `Mở cuộc chat của ${t.name} để nói tiếp` : 'Gõ lời bạn nói', 'aria-label': 'Lời bạn nói', disabled: far, onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go1(); } } }), go1 = () => { const x = ta.value.trim(); if (!x || !call || call.st !== 'on') return; call.sil = []; call.push = 0; call.idle = 0; call.bye = false; if (!sayMe(x)) return; call.gen = (call.gen || 0) + 1; call.lines.push({ me: true, text: x }); ta.value = ''; drawCall(); };
       callIn = { stt, cap, n: 0, st: c.st }; callEl.replaceChildren(...[h('div', { class: 'face' }, av(t, 'xl')), h('h2', {}, t.name), stt, cap,
         c.st === 'on' && h('div', { class: 'bar' }, ta, h('button', { class: 'go', 'aria-label': 'Nói', disabled: far, onclick: go1 }, ico('send', 22, 2.4))),
         h('div', { class: 'ctl' }, c.st === 'ring' ? [b('no', 'phone', 'Từ chối', () => hangUp('me')), b('yes', 'phone', 'Nghe', answer)] : [c.st === 'on' && canSay() && b('snd', c.mute ? 'mute' : 'vol', c.mute ? 'Bật tiếng' : 'Tắt tiếng', () => { c.mute = !c.mute; if (c.mute) hush(); drawCall(true); }), b('no', 'phone', 'Kết thúc', () => hangUp('me'))])].filter(Boolean)); callEl.hidden = false;
