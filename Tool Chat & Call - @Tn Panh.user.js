@@ -2,7 +2,7 @@
 // @name         Tool Chat & Call - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      3.13.0
+// @version      3.14.0
 // @description  Nhắn tin, gọi điện với char, char cũng tự nhắn cho bạn. Giao diện như ứng dụng nhắn tin, gọi điện và ghi âm nghe được khi có Tool Voice Char. Chạy trên Google AI Studio, không cần API
 // @match        https://aistudio.google.com/*
 // @grant        GM_getValue
@@ -12,11 +12,11 @@
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
-/* Tool Chat & Call v3.13.0 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
+/* Tool Chat & Call v3.14.0 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
 (() => {
 const main = PRE => {
   if (document.documentElement.hasAttribute('data-ggmsg-app')) return;
-  document.documentElement.setAttribute('data-ggmsg-app', '3.13.0');
+  document.documentElement.setAttribute('data-ggmsg-app', '3.14.0');
 
   /* ================= Lưu trữ ================= */
   const NS = 'ggmsg:';
@@ -491,6 +491,7 @@ Phẳng: "我很想你。" Thật: "[bật hơi cười khẽ qua mũi] 没事�
   const FOLLOW = t => `delivery_delay_sec và typing_gap_ms theo tính cách, từ 1 đến 60 giây. followups: tin ${t.name} tự nhắn nếu user im lặng, ${speed() === 'off' ? 'tối đa 2 mốc' : 'chỉ 1 mốc, 1 đến 2 tin ngắn'}, theo proactive_level (none thì []), nội dung khớp giờ lúc tới. Đang bận, ngủ, học mà không gấp: should_send = false, tin trả lời lúc rảnh để trong followups.
 Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng incoming_call, trong messages hoặc followups. playful thì thỉnh thoảng gọi, urgent_only thì chỉ khi lo, gấp hay chuyện khó nói bằng chữ, never thì không.`;
   /* Lần đầu và cứ vài lượt thì dặn kỹ, các lượt giữa chỉ nhắc ngắn để đỡ tốn chữ */
+  const READY = t => { const p = t.prep; if (!t.prof || !canSay() || !load('prep', true) || speed() === 'off' || (t.prof || {}).call === 'never' || (p && p.path === path() && Date.now() - p.at < 24e5 && t.msgs.filter(m => m.at > p.at && m.shown && m.from !== 'sys').length <= 4)) return ''; return `Cuối JSON, sau cùng, thêm khóa "call_ready": { "voice_state": "", "hello": "", "first": [{ "transcript": "" }], "next_open": { "ask": "", "any": "" } }, để sẵn phòng khi user gọi điện ngay sau đó, không nhắc tới trong tin nhắn. voice_state: hoàn cảnh và tâm trạng, vài chữ. hello: câu bắt máy, vài chữ. first: 1 câu nói tiếp luôn. next_open: tiếng bật ra ngay khi nghe user nói, 3 đến 10 chữ, ask khi user hỏi, any cho mọi trường hợp, không trả lời nội dung. Tất cả là lời nói ra miệng, tiếng gốc của nhân vật kèm bản dịch tiếng Việt trong (...) nếu là tiếng nước ngoài.`; };
   const OPEN = t => `next_open: tiếng ${t.name} bật ra ngay khi user vừa nói xong câu kế tiếp, lúc chưa kịp nghĩ câu trả lời. ask dùng khi user hỏi, any dùng cho mọi trường hợp khác. Mỗi cái 3 đến 10 chữ, đúng tính cách và tâm trạng lúc này, hợp với bất cứ điều gì user sắp nói, nên không trả lời nội dung, không đồng ý, không từ chối, không hỏi ngược. Cùng cách viết với transcript.`;
   const preTold = t => (call && call.preSaid ? `User vừa gọi tới, ${t.name} đã bắt máy và đã nói: "${call.preSaid}". Cuộc gọi thật bắt đầu từ đây.` : '');
   const opened = t => (call && call.opened ? `${t.name} vừa buột miệng ngay khi nghe user nói: "${call.opened}". Nói tiếp liền sau đó như cùng một hơi, không lặp lại câu đó.` : '');
@@ -507,7 +508,7 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
     const miss = relay(t) ? [] : missed(t);
     if (miss.length) l = [...miss.filter(m => !l.some(y => y.id === m.id)), ...l].sort((a, b) => a.at - b.at);
     if (talking(t, l) && brief(t)) return [RMARK, talk(t, l), callBrief(t)].join('\n\n');
-    if (talking(t, l)) return [RMARK, talk(t, l), `trigger: phone_call. ${ctx(t, !t.prof || t.sent === sentKey(t))}`, (relay(t) || !t.prof || call.st === 'dial') && HUMAN(t.name).replace('đang gõ điện thoại', 'đang nói chuyện điện thoại'),
+    if (talking(t, l)) return [RMARK, talk(t, l), `trigger: phone_call. ${ctx(t, !t.prof || t.sent === sentKey(t))}`, preTold(t), (relay(t) || !t.prof || call.st === 'dial' || !!call.preSaid) && HUMAN(t.name).replace('đang gõ điện thoại', 'đang nói chuyện điện thoại'),
       `CUỘC GỌI\n- User đang nói chuyện điện thoại với ${t.name}, hai bên nghe giọng nhau. Các dòng "User" ở trên là lời user nói.\n${call.st === 'dial' && call.hello ? `- User vừa gọi tới. ${t.name} đã bắt máy và vừa nói: "${call.hello}". Nói tiếp ngay sau đó, không chào lại. Người nói nhiều thì nói luôn vào chuyện.\n` : call.st === 'dial' ? `- User vừa gọi tới. Bắt máy thì nói câu đầu tiên. Đang bận, đang ngủ hoặc không muốn nghe thì should_send = false.\n` : ''}- messages: các câu nói liền nhau, mỗi câu một phần tử, như nói thật, có thể ngập ngừng, bỏ dở. Số câu theo cách nói của ${t.name} ở dưới.\n- ${SPOKEN}\n- ${t.name} muốn dừng cuộc gọi thì chào theo tính cách rồi đặt hang_up = true.\n- Câu nói phải ăn nhập với lời user vừa nói và chuyện đang diễn ra, không trả lời chung chung.\n- ${OPEN(t)}`, opened(t),
       callWay(t), !relay(t) && tailOut(t), call.said ? 'Vẫn theo phần DIỄN GIỌNG đã dặn đầu cuộc gọi: chỉ dẫn [...] ngay trước chữ, cảm xúc nối từ câu trước.' : ACTING,
       `Chỉ trả về một khối mã chứa một JSON:\n\`\`\`json\n{ ${JLANG(t)}"voice_state": "", ${askWay(t) ? JWAY + ', ' : ''}"should_send": true, "gate_reason": "ok", "messages": [{ "type": "voice", "voice": { "transcript": "", "tone_hint": "" } }], "hang_up": false, "next_open": { "ask": "", "any": "" }, "if_silent": [{ "after_sec": 6, "transcript": "", "tone_hint": "" }]${askTrait(t) ? ', "char_traits": ""' : ''}${hasHello(t) ? '' : ', "hello_lines": ["", "", ""]'} }\n\`\`\`${ASKED(t)}`, !hasHello(t) && HELLO(t), LANG(t)].filter(Boolean).join('\n\n');
@@ -515,7 +516,7 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
     return [RMARK, full && recent(t), tailOut(t, full), [talk(t, l), myRe(t)].filter(Boolean).join('\n'), me.length > 1 && 'reply_to_msg_id: ' + me.map((m, i) => `u${i + 1} = "${short(m).slice(0, 30)}"`).join('; '),
       `trigger: user_reply. ${ctx(t, !full && same)}`,
       full ? `${HUMAN(t.name)}\n${SENSE(t)}\n${TALKY}\n${wantOf(l) ? WANT(t, wantOf(l)) + '\n' : RINGASK(t) ? RINGASK(t) + '\n' : ''}${TYPES}\n${(t.prof || {}).voice === 'never' ? '' : ACTING + '\n'}${FOLLOW(t)}` : `${t.name} nhắn lại, vẫn theo đúng luật chống lệch vai, char_profile và các kiểu tin đã thống nhất. Trả về một khối mã JSON như các lượt trước: should_send, gate_reason, delivery_delay_sec, messages (type, text, vi, typing_gap_ms), followups (after_minutes, messages). Tin đầu phải ăn nhập với câu user vừa nhắn và chuyện đang diễn ra, không lặp ý cũ. ${TALKY}`, wantOf(l) ? WANT(t, wantOf(l)) : RINGASK(t) || callTip(t),
-      t.ghost && 'Tin hẹn giờ hay followups không có ở trên thì coi như chưa từng gửi.', full ? JOUT(t) : LANG(t)].filter(Boolean).join('\n\n');
+      t.ghost && 'Tin hẹn giờ hay followups không có ở trên thì coi như chưa từng gửi.', READY(t), full ? JOUT(t) : LANG(t)].filter(Boolean).join('\n\n');
   }
   const REASON = { busy_work: 'đang bận việc', sleeping: 'đang ngủ', in_class: 'đang trong giờ học', silenced: 'đang để im lặng', cooldown: 'chưa trả lời', low_proactivity: 'chưa muốn trả lời', unread_cap_reached: 'chưa trả lời' };
   const storyMsg = (t, l) => [RMARK, TALE, talk(t, l), 'Coi như các tin này đã xảy ra trong truyện. Những tin hẹn giờ khác không có ở trên thì coi như chưa từng gửi. Hãy viết tiếp cảnh sau đó như bình thường.'].join('\n\n');
@@ -663,7 +664,7 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
     if (pj || (warn && (mine || tj))) box.append(h('div', { class: 'sys', role: 'status' }, warn || (phase === 'run' || (auto && !j.stuck) ? `${t.name} đang soạn tin cho lúc bạn vắng…` : 'Chưa gửi được')));
     if (bad && (pj || mine || tj)) box.append(h('div', { style: 'display:flex;gap:8px;justify-content:center;padding:4px 0 8px' }, /verify|perm/.test(badKind) ? h('button', { class: 'btn p', onclick: () => window.open('https://aistudio.google.com/verify-account', '_blank', 'noopener') }, 'Mở trang xác minh') : null, h('button', { class: 'btn' + (/verify|perm|block/.test(badKind) ? '' : ' p'), onclick: again }, 'Thử lại')));
     const send = h('button', { class: 'go', 'aria-label': 'Gửi', disabled: !(drafts[t.id] || '').trim(), onclick: () => reply(t.id) }, ico('send', 22, 2.4));
-    const ta = h('textarea', { rows: 1, placeholder: 'Nhắn tin', 'aria-label': `Nhắn cho ${t.name}`, value: drafts[t.id] || '', oninput: () => { drafts[t.id] = ta.value; typedAt = Date.now(); send.disabled = !ta.value.trim(); grow(); }, onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !narrow()) { e.preventDefault(); reply(t.id); } } });
+    const ta = h('textarea', { rows: 1, placeholder: 'Nhắn tin', 'aria-label': `Nhắn cho ${t.name}`, value: drafts[t.id] || '', onfocus: () => narrow() && dropPrep(), oninput: () => { dropPrep(); drafts[t.id] = ta.value; typedAt = Date.now(); send.disabled = !ta.value.trim(); grow(); }, onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !narrow()) { e.preventDefault(); reply(t.id); } } });
     const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(130, ta.scrollHeight) + 'px'; }; requestAnimationFrame(grow);
     const need = (mine || pj || tj) && phase !== 'run' && (!auto || j.stuck);
     return [h('header', { class: 'top' }, ib('back', 'Về danh sách', () => go('list', null)), h('button', { class: 'who', onclick: () => go('info') }, h('span', { class: 'aw' + (typing || (last && Date.now() - last.at < 36e4) ? ' live' : '') }, av(t)), h('span', { style: 'min-width:0' }, h('b', {}, h('span', {}, t.name), ico('pen', 14)), h('small', { class: typing ? 'on' : '' }, st))), ib('phone', `Gọi cho ${t.name}`, () => dial(t.id)), ib('close', 'Đóng', leave)),
@@ -697,8 +698,14 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
   }
   /* Char vừa đổi sang chat khác: các tin chat đó chưa biết */
   const missed = t => t.toldAt === undefined ? [] : t.msgs.filter(m => m.shown && m.used && m.from !== 'sys' && m.k !== 'react' && m.k !== 'ring' && m.at > t.toldAt).slice(-60);
+  let rushAt = 0;
+  function dropPrep() {
+    const j = getJob(); if (!j || j.kind !== 'prep' || (call && call.hold)) return false;
+    if (!j.pressed) unfill(j); else if (phase === 'run' || writing0()) { const b = [...document.querySelectorAll(SPIN)].find(x => x.getClientRects().length), e = b && (b.closest('button') || b) || [...document.querySelectorAll('button[aria-label*="stop" i],button[aria-label*="dừng" i],ms-run-button button,run-button button')].find(x => /^(stop|dừng)\b/i.test((x.getAttribute('aria-label') || x.textContent || '').trim()) && x.getClientRects().length); if (e && writing0()) e.click(); }
+    setJob(null); phase = ''; warn = ''; bad = ''; rushAt = Date.now(); return true;
+  }
   function reply(id) {
-    if (leaving) return; if (call && call.tid === id && call.st === 'on') return toast('Đang trong cuộc gọi. Kết thúc cuộc gọi rồi nhắn nhé.');
+    dropPrep(); rushAt = Date.now(); if (leaving) return; if (call && call.tid === id && call.st === 'on') return toast('Đang trong cuộc gọi. Kết thúc cuộc gọi rồi nhắn nhé.');
     let t = byId(id); const x = (drafts[id] || '').trim(); if (!t || !x) return;
     if (!atChat(t, { text: x })) return;
     { const j = getJob(); if (j && phase === 'run' && (warn || bad)) giveUp(j, 'Chưa nhận được câu trả lời'); }
@@ -1057,25 +1064,25 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
       `Lượt này chỉ trả về một khối mã chứa một JSON, không viết tiếp truyện:\n\`\`\`json\n{ "voice_state": "", ${askWay(t) ? JWAY + ', ' : ''}"hello": "", "first": [{ "transcript": "", "tone_hint": "" }], "next_open": { "ask": "", "any": "" }, "messages": [] }\n\`\`\``, LANG(t)].filter(Boolean).join('\n\n');
   }
   function prepare(id) {
-    const t = byId(id); if (!t || !load('prep', true) || !load('auto', true) || getJob() || writing() || call || !canSay() || prepOk(t) || !(t.memo || t.prof) || !(t.path === path() || relay(t)) || busyAt(t, Date.now()) || Date.now() - (prepAt[id] || 0) < 3e5) return false;
+    const t = byId(id); if (!t || !load('prep', true) || !load('auto', true) || getJob() || writing() || call || !canSay() || prepOk(t) || !(t.memo || t.prof) || !(t.path === path() || relay(t)) || busyAt(t, Date.now()) || Date.now() - (prepAt[id] || 0) < 9e5) return false;
     const e = composer(); if (!e || (e.value.trim() && !ours(e.value)) || document.activeElement === e) return false; prepAt[id] = Date.now(); const key = 'chuẩn bị gọi ' + uid(), text = prepMsg(t, key); if (!fill(text)) return false;
     warn = ''; clock = { ask: Date.now(), model: fastOn()?.to || '' }; setJob({ id: uid(), kind: 'prep', tid: id, text, key, ids: [], relay: relay(t), ts: Date.now(), n: turnEls().length, path: path() }); return true;
   }
   function takePrep(j, o) {
     const t = byId(j.tid); if (!t) return; takeWay(t.id, o); const k = tongue(t), fit = x => { const y = cleanTr(mend(t, k, clean(str(x, 400)))); return y && !META.test(y) && !offTongue(k, y) ? y : ''; }, hello = fit(o.hello), first = arr(o.first).slice(0, 2).map(y => ({ text: fit((y || {}).transcript), tone: str((y || {}).tone_hint, 120) })).filter(y => y.text), n = o.next_open || {};
-    if (hello) { edit(t.id, x => { x.prep = { at: Date.now(), path: path(), state: str(o.voice_state, 80), hello, first, open: { ask: str(n.ask, 120), any: str(n.any, 120) } }; }); if (t.prof) edit(t.id, y => { y.sent = sentKey(y); }); warmPrep(t.id); }
+    if (hello) { edit(t.id, x => { x.prep = { at: Date.now(), path: path(), state: str(o.voice_state, 80), hello, first, lite: !!o.lite, open: { ask: str(n.ask, 120), any: str(n.any, 120) } }; }); if (t.prof) edit(t.id, y => { y.sent = sentKey(y); }); warmPrep(t.id); }
     if (call && call.tid === t.id && call.hold) startPre(call);
   }
   function warmPrep(id) { const t = byId(id); if (!t || !canSay() || !prepOk(t)) return false; tellWho(t); send2('warm', { all: true, name: t.name, path: t.path, way: prepWay(t), items: prepSay(t) }); return true; }
   /* Bấm gọi: đã soạn sẵn thì đổ chuông một nhịp rồi nói luôn; đang soạn dở thì chuông đổ tới khi xong */
   function startPre(c) {
     const t = byId(c.tid); c.hold = false; if (call !== c || c.st !== 'dial') return; if (!prepOk(t)) { c.hello = helloOf(t); if (!sayMe('gọi điện tới', 'dial')) return hangUp(''); setTimeout(() => { if (call === c) pickUp(); }, 900); return; }
-    const p = t.prep; c.state = p.state; c.pre = true; c.okd = true; c.told = 1; c.preSaid = [p.hello, ...p.first.map(x => x.text)].join(' ');
+    const p = t.prep; c.state = p.state; c.pre = true; c.okd = !p.lite; c.told = p.lite ? 0 : 1; c.preSaid = [p.hello, ...p.first.map(x => x.text)].join(' ');
     setTimeout(() => { if (call !== c || c.st !== 'dial') return; connect(); c.met = true; const ln = [{ text: p.hello }, ...p.first].map((m, i) => ({ id: uid(), at: Date.now() + i, from: 'char', k: 'voice', dur: `0:${p2(Math.min(59, Math.max(2, Math.round(bareCue(m.text).length / 12))))}`, text: m.text, tone: m.tone || '', shown: true, read: true, used: true, inc: true, cid: c.cid })); edit(t.id, x => { delete x.prep; x.msgs.push(...ln); }); delete prepAt[t.id]; drawCall(true); utterAll(ln); setTimeout(() => { if (call === c) readyUp(c, { next_open: p.open }); }, 0); }, Math.max(0, 1100 - (Date.now() - c.at)));
   }
   function prepTick() {
     const t = view === 'chat' && isOpen() && !call && !document.hidden && byId(tid); if (!t || getJob() || writing() || (drafts[t.id] || '').trim() || t.msgs.some(m => !m.shown && m.live)) { prepIdle = 0; return; }
-    prepIdle = prepIdle || Date.now(); const last = t.msgs[t.msgs.length - 1]; if (Date.now() - prepIdle > 2500 && !(last && Date.now() - last.at < 9000)) prepare(t.id);
+    prepIdle = prepIdle || Date.now(); const last = t.msgs[t.msgs.length - 1]; if (Date.now() - prepIdle > 6000 && !(last && Date.now() - last.at < 25000) && !(narrow() && shadow.activeElement?.tagName === 'TEXTAREA')) prepare(t.id);
   }
   function dial(id) {
     { const t = byId(id); if (t && !call && !relay(t) && t.memo && load('auto', true) && Date.now() > hereTill && !getJob() && heavy()) { tid = t.id; view = 'chat'; if (!isOpen()) open(true); ask = 'heavy'; render('keep'); return; } }
@@ -1401,7 +1408,7 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
       if (j.kind === 'tr') { setJob(null); phase = ''; warn = ''; redoAt = 0; takeVi(j, obj); return; }
       if (j.kind === 'prep') { setJob(null); phase = ''; warn = ''; redoAt = 0; takePrep(j, obj || {}); return; }
       if (j.call) { const l = obj ? null : parseReply(x, t.name); if (obj || l.length) { callAnswer(t, obj || {}, l, j); setJob(null); phase = ''; warn = ''; redoAt = 0; typing = false; return; } }
-      if (obj) { takeJson(t, j, obj, now); setJob(null); phase = ''; warn = ''; redoAt = 0; return; }
+      if (obj) { takeJson(t, j, obj, now); if (obj.call_ready && j.kind === 'reply') takePrep(j, { ...obj.call_ready, lite: true }); setJob(null); phase = ''; warn = ''; redoAt = 0; return; }
       const l = parseReply(x, t.name), st = styleOf(x);
       if (!l.length) return giveUp(j, 'Chưa nhận được câu trả lời');
       /* Tin sau chỉ tới khi tin trước đã tới và char đã kịp gõ xong. Thời gian AI viết được trừ vào lần chờ đầu. */
@@ -1443,7 +1450,7 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
   }
   /* Có việc thì nhìn trang dày hơn, để không mất gần một giây mỗi bước */
   function quick() {
-    if (fixLang) doFix(); const j = getJob(); if (!j || document.hidden || j.path !== path()) return; if (phase !== 'run') { autoRun(); if (!j.pressed) return; watch(); return; } if (j.kind !== 'reply') return; early(j);
+    if (fixLang) doFix(); const j = getJob(); if (!j && rushAt && Date.now() - rushAt < 8000) flush(); if (!j || document.hidden || j.path !== path()) return; if (phase !== 'run') { autoRun(); if (!j.pressed) return; watch(); return; } if (j.kind !== 'reply') return; early(j);
     const l = turnEls().slice(-1)[0]; if (l && !isUser(l) && l.textContent.includes('}') && parseObj(textOf(l))) { watch(); if (getJob()) watch(); if (!getJob()) { clock.done = Date.now(); tick(); } }
   }
   /* Kiểu nhanh: bớt thời gian giả vờ gõ, vẫn giữ nhịp tin trước tin sau */

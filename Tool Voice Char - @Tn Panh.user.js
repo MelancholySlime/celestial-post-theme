@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.31.0
+// @version      2.32.0
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -950,7 +950,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   async function putClip(k, buf) {
     mem.set(k, buf); if (mem.size > 12) mem.delete(mem.keys().next().value);
     await idb('readwrite', s => s.put({ b: buf, t: Date.now() }, k));
-    const ks = await idb('readonly', s => s.getAllKeys()); if (!ks || ks.length <= 400) return;
+    const ks = await idb('readonly', s => s.getAllKeys()); if (!ks || ks.length <= 240) return;
     const d = await db(), all = []; await new Promise(r => { const q = d.transaction('a').objectStore('a').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return r(); all.push([c.key, c.value.t]); c.continue(); }; q.onerror = r; });
     all.sort((a, b) => a[1] - b[1]); for (const [x] of all.slice(0, 100)) await idb('readwrite', s => s.delete(x));
   }
@@ -1028,7 +1028,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     return vnAll;
   }
   const keyOf = (text, lang, id, sp = 1) => (isVN(id) ? ['v1', id, ...Object.values(vnBody(text, sp))] : ['2', cfg.model, id, lang, text, ...(sp !== 1 ? [sp] : [])]).join('|');
-  const dropClip = async k => { mem.delete(k); await idb('readwrite', st => st.delete(k)); };
+  const dropClip = async k => { pipes.delete(k); mem.delete(k); await idb('readwrite', st => st.delete(k)); };
   let slots = 3; const line = [];
   const slot = fast => new Promise(r => { if (slots > 0) { slots--; r(); } else if (fast) line.unshift(r); else line.push(r); }), free = () => { const n = line.shift(); if (n) n(); else slots++; };
   async function ask(...a) { for (let k = 0; ; k++) { await slot(a[6]); try { return await request(...a); } catch (e) { if (e.code !== 429.1 || k > 2) throw e; } finally { free(); } await new Promise(z => setTimeout(z, 700 + 500 * k)); } }
@@ -1165,7 +1165,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   // Lấy tiếng cho một lượt nói: có sẵn thì dùng, không thì nhận từng phần, không được nữa thì tải trọn đoạn
   async function voiceSrc(text, lang, v, sp, keep) {
     const k = keyOf(text, lang, v.id, sp), hit = await getClip(k); const told = () => { if (keep && keep !== true) D.dispatchEvent(new CustomEvent('ggdoc:state', { detail: JSON.stringify({ id: keep, st: 'ready' }) })); }; if (hit) { told(); return { buf: hit }; }
-    if (!pipeOk(v) || jobs.has(k)) { const b = await fishClip(text, lang, v.id, true, sp); told(); return { buf: b }; }
+    if (!pipeOk(v) || (jobs.has(k) && !pipes.has(k))) { const b = await fishClip(text, lang, v.id, true, sp); told(); return { buf: b }; }
     /* Chưa biết trình duyệt có phát dần được không thì xin cả hai cách, cách nào tới trước dùng cách đó.
        Biết rồi thì chỉ xin thêm khi đợi quá lâu. */
     const p = pipeTo(text, lang, v.id, sp, k), sure = !!pipeSay.good;
@@ -1179,12 +1179,13 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   let sayId = '', yieldId = '', yieldNow = null;                  // người nghe đã nói chen: dứt câu đang đọc rồi nhường
   let lag = .2;                                                  // đệm trước bao nhiêu giây; mạng chập chờn thì tự tăng
   /* Trả về số lần bị hụt tiếng */
-  async function playPipe(p, tk, w, onPart, way, lang) {
+  async function playPipe(p, tk, w, onPart, way, lang, from = 0) {
     if (!ac) unlock(); try { if (ac && ac.state !== 'running') await Promise.race([ac.resume(), new Promise(z => setTimeout(z, 800))]); } catch {} if (tk !== token) return 0;
     if (!ac || ac.state !== 'running') throw new FishErr(-3, 'Trình duyệt chưa cho phát tiếng. Chạm vào câu thoại để nghe.');
     const R = ac.sampleRate, step = p.sr * (way?.rate || 1) / R, out = sink(way?.vol || 1), live = new Set(), nap = ms => new Promise(z => setTimeout(z, ms)), long = () => p.n / p.sr;
     const guess = w.reduce((a, b) => a + b, 0) / (/zh|ja|ko/.test(lang) ? 4.6 : 14), T0 = Date.now(); let pos = 0, next = 0, on = false, need = lag, gaps = 0, part = 0, cuts = null, base = 0, dead = false, stuck = 0;
     while (pos === 0 && !dead) { const top = Math.min(p.n, p.sr * .5); let i = 0; while (i < top && Math.abs(p.buf[i]) < .006) i++; if (i < top || p.done || top >= p.sr * .5) { pos = Math.max(0, i - p.sr * .03); break; } await nap(30); if (tk !== token) return 0; }   // bỏ quãng lặng đầu
+    if (from) { while (!p.done) { await nap(40); if (tk !== token) return 0; } cuts = cutsOf({ getChannelData: () => p.buf.subarray(0, p.n), sampleRate: p.sr, duration: long() }, w); pos = (cuts[from] || 0) * p.sr; part = from; }
     base = pos; stopNow = () => { dead = true; for (const s of live) try { s.stop(); } catch {} };
     try { for (;;) {
       if (ac.state !== 'running') { ac.resume?.().catch(() => {}); if (Date.now() - T0 > 6000 && ++stuck > 60) throw new FishErr(-3, 'Trình duyệt đang chặn tiếng. Chạm vào màn hình rồi gọi lại.'); }
@@ -1256,7 +1257,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
       if (tk !== token) return;
       let fishFail = null;
       if (useFish(v)) {
-        let buf = null; try { setState('load'); buf = await (got ? got[n] : fishClip(p, lang, v.id, quick)); } catch (e) { fishFail = e; }
+        let buf = null; try { setState('load'); buf = await (got ? got[n] : fishClip(p, lang, v.id, quick)); } catch (e) { fishFail = e; if ([0, -2, 429.1].includes(e.code) || e.code >= 500) { await new Promise(z => setTimeout(z, 900)); if (tk !== token) return; fishRest = 0; try { buf = await fishClip(p, lang, v.id, quick); fishFail = null; } catch (f) { fishFail = f; } } }
         if (tk !== token) return;
         if (buf) { setState('play'); await playBuf(buf, tk, null, 0, null, st, ps.length === 1 ? rest : []); continue; }
         if (fishFail.code !== -2 && fishFail.message) why = fishFail.message; if (Q) Q.via = why.split('.')[0] || 'Fish đang nghỉ';
@@ -1313,11 +1314,22 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
         // Nghe tiếp giữa một đoạn đã tạo: phát lại từ đúng câu đó, không gọi Fish lần nữa
         let u = old && i > old.i && i <= old.j && old.j <= end && old.v === v ? old : unitOf(ls, i, end);
         /* Vừa bấm nghe mà cả cụm chưa tạo sẵn: tạo riêng câu đầu để có tiếng ngay, phần sau tạo song song */
-        if (i === at && u !== old && u.j > i && useFish(v) && !isVN(v.id)) { const ready = await getClip(keyOf(u.text, lang, v.id)); if (tk !== token) return; if (!ready && !jobs.has(keyOf(u.text, lang, v.id))) u = { i, j: i, v, lang, text: '' }; }
+        const known = async x => !!x && (pipes.has(keyOf(x.text, lang, v.id)) || jobs.has(keyOf(x.text, lang, v.id)) || !!(await getClip(keyOf(x.text, lang, v.id))));
+        let one = null, src = null; const stream = useFish(v) && u !== old && pipeOk(v);
+        if (stream) { one = oneShot(l, v); if (u.text && u.j > i && !(await known(u)) && flows(one) && await known(one)) u = { i, j: i, v, lang, text: '' }; if (tk !== token) return; }
+        if (!(stream && flows(u.text ? u : one)) && i === at && u !== old && u.j > i && useFish(v) && !isVN(v.id)) { const ready = await getClip(keyOf(u.text, lang, v.id)); if (tk !== token) return; if (!ready && !jobs.has(keyOf(u.text, lang, v.id))) u = { i, j: i, v, lang, text: '' }; }
         const nx = u.j < end && !ls[u.j + 1].tale ? ls[u.j + 1] : null; old = null;
         if (nx && Date.now() > fishRest) setTimeout(() => { if (tk !== token) return; const n = unitOf(ls, u.j + 1, end); if (useFish(n.v) && (vkey || !isVN(n.v.id))) fishClip(n.text || pieces(actOf(nx, n.v).rich)[0], n.lang, n.v.id).then(() => { const m = ls[n.j + 1]; if (tk !== token || n.j >= end || !m || m.tale || Date.now() < fishRest) return; const z = unitOf(ls, n.j + 1, end); if (useFish(z.v) && !isVN(z.v.id)) fishClip(z.text || pieces(actOf(m, z.v).rich)[0], z.lang, z.v.id).catch(() => {}); }, () => {}); }, i === at ? 30 : 400);
-        let buf = null, heavy = 0; if (u.text) { try { buf = await fishClip(u.text, lang, v.id); } catch {} if (tk !== token) return; }
-        if (buf) { Q.grp = u; Q.via = ''; setState('play'); await playBuf(buf, tk, u.w, i - u.i, k => { Q.i = u.i + k; mark(ls[Q.i]); setState('play'); }, u.st, u.rest); i = u.j; heavy = u.st; }
+        let buf = null, heavy = 0, played = false; const go = u.text ? u : one, k0 = go ? keyOf(go.text, lang, v?.id) : '';
+        if (useFish(v) && !isVN(v.id) && go && (stream ? flows(go) : pipes.get(k0)?.done && !pipes.get(k0).err)) {
+          try { src = stream ? await voiceSrc(go.text, lang, v, 1, true) : { pipe: pipes.get(k0) }; } catch {} if (tk !== token) return;
+          if (src?.pipe) {
+            Q.grp = u.text ? u : null; Q.via = ''; setState('play'); let good = true; try { await playPipe(src.pipe, tk, go.w, k => { Q.i = u.i + k; mark(ls[Q.i]); setState('play'); }, null, lang, i - u.i); } catch (e) { if (tk !== token) return; if (e.code === -3) throw e; good = src.pipe.n / src.pipe.sr > go.w.reduce((x, y) => x + y, 0) / (/zh|ja|ko/.test(lang) ? 4.6 : 14) * .6; pipes.delete(k0); }
+            if (tk !== token) return; if (good) { i = u.j; played = true; spoke++; }
+          } else if (src?.buf && u.text) buf = src.buf;
+        }
+        if (u.text && !buf && !played) { try { buf = await fishClip(u.text, lang, v.id); } catch {} if (tk !== token) return; }
+        if (played) { /* đã phát xong */ } else if (buf) { Q.grp = u; Q.via = ''; setState('play'); await playBuf(buf, tk, u.w, i - u.i, k => { Q.i = u.i + k; mark(ls[Q.i]); setState('play'); }, u.st, u.rest); i = u.j; heavy = u.st; }
         else { Q.grp = null; const act = actOf(l, v); heavy = act.st || 0; rush = i === at; try { const p = speak(act.rich, lang, v, tk, act.cues.join(', '), heavy, (act.rest || []).map(([a, b]) => [a / (act.n || 1), b])); rush = false; await p; spoke++; } catch (e) { if (tk !== token) return; if (e.code !== -5 || /chưa cho phát/.test(e.message) || !spoke || i >= end) throw e; toast('Máy bỏ lỡ một câu, đọc tiếp câu sau.', false, true); } }
         if (tk !== token) return; if (nx || i < end) await new Promise(r => setTimeout(r, Math.max(ls[i + 1].tale ? 320 : gapOf(ls[i], ls[i + 1]) * (1 + heavy * .45), (actOf(ls[i], v).tail || 0) * 1000)));
         // Đang gọi điện mà AI còn viết: chờ câu kế tiếp hiện ra rồi nói tiếp
@@ -1414,7 +1426,10 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   let moved = 0, hlT = 0;
   D.addEventListener('scroll', () => { moved = 4; clearTimeout(hlT); hlT = setTimeout(underline, 200); }, { capture: true, passive: true });
   const lineAt = (t, e) => linesOf(t).find(x => [...x.range.getClientRects()].some(r => e.clientX >= r.left - 3 && e.clientX <= r.right + 3 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4));
-  const ahead = l => { const v = voiceOf(l), lang = langOf(l, v); if (!useFish(v) || isVN(v.id) || Date.now() < fishRest) return; headFirst(actOf(l, v).rich, lang).slice(0, 2).forEach((p, i) => fishClip(p, lang, v.id, !i).catch(() => {})); };
+  // Có cách phát dần thì xin cả cụm câu liền hơi; AI còn đang viết thì chỉ xin câu đầu cho chắc
+  const oneShot = (l, v) => { const a = actOf(l, v), p = pieces(a.rich); return p.length === 1 ? { text: p[0], st: a.st || 0, rest: a.rest || [], w: [[...l.text].length + 3] } : null; };
+  const flows = x => !!x && !!x.text && (x.st || 0) < 2 && !(x.rest || []).length;
+  const ahead = (l, solo) => { const v = voiceOf(l), lang = langOf(l, v); if (!useFish(v) || isVN(v.id) || Date.now() < fishRest) return; if (pipeOk(v)) { const all = l.turn ? linesOf(l.turn) : [l], u = solo ? null : unitOf(all, l.i, cfg.follow ? all.length - 1 : l.i), x = u?.text ? u : oneShot(l, v); if (flows(x)) { voiceSrc(x.text, lang, v, 1, true).catch(() => {}); return; } } headFirst(actOf(l, v).rich, lang).slice(0, 2).forEach((p, i) => fishClip(p, lang, v.id, !i).catch(() => {})); };
   let downT = 0; const undown = () => { clearTimeout(downT); downT = 0; };
   D.addEventListener('pointerdown', e => {
     undown(); if (!e.isTrusted || busy() || !(e.target instanceof Element) || e.target.closest('button,a,textarea,input,select,[role="button"],summary')) return; const t = e.target.closest('ms-chat-turn'); if (!t || isUser(t)) return;
@@ -1436,7 +1451,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   let heard = load('heard', 0); const early = new WeakSet();
   function preload(t, writing) {
     if (!cfg.pre || !key || !t || early.has(t) || D.hidden || Date.now() < fishRest || Date.now() - heard > 36e5) return; const l = linesOf(t)[0]; if (!l || (writing && !ready(l, cache.get(t)?.bs || []))) return;
-    early.add(t); ahead(l);
+    early.add(t); ahead(l, writing);
   }
   let live = null, idle = null;
   const freshFrom = t => idle && idle.t === t && idle.n && t.textContent.startsWith(idle.head) ? idle.n : 0;
@@ -2343,7 +2358,7 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
   heed('ggdoc:stop', () => { if (!Q && busy()) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.31.0');
+  D.documentElement.setAttribute('data-ggdoc', '2.32.0');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); } catch {}
