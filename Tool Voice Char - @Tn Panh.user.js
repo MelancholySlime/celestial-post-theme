@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.30.0
+// @version      2.31.0
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -2298,7 +2298,7 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
     const out = (st, i = 0, msg = '', more = {}) => D.dispatchEvent(new CustomEvent('ggdoc:state', { detail: JSON.stringify({ id: q.id, st, i, msg, ...more }) }));
     stop(); const tk = token, v = voiceNamed(q.name, q.path), old = plans.get(q.id); plans.delete(q.id); sayId = q.id; yieldId = '';
     const plan = old && old.v?.id === v?.id && Date.now() - old.at < 12e4 ? old : planOut(q, v, true), { ls, way, gs, us, clips, srv } = plan;
-    if (!ls.length) return out('error', 0, 'Không có lời thoại nào để đọc.'); telNow = !!q.tel; out('load'); const T0 = Date.now(), info = { ms: 0, gaps: 0, live: false }; if (plan === old) { await new Promise(z => setTimeout(z, way?.slow ? 300 : way?.fast ? 40 : 120)); if (tk !== token) return out('stop'); }
+    if (!ls.length) return out('error', 0, 'Không có lời thoại nào để đọc.'); telNow = !!q.tel; out('load'); const T0 = Date.now(), info = { ms: 0, gaps: 0, live: false }; if (plan === old && !q.now) { await new Promise(z => setTimeout(z, way?.slow ? 300 : way?.fast ? 40 : 120)); if (tk !== token) return out('stop'); }
     try {
       let msg = '', left = ls;
       if (useFish(v)) {
@@ -2337,13 +2337,13 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
   // Tạo sẵn câu bắt máy trong lúc còn đổ chuông
   heed('ggdoc:warm', q => {
     const v = voiceNamed(q.name, q.path); if (!useFish(v) || (q.tag && isVN(v.id))) return;
-    if (q.id) { plans.set(q.id, planOut({ ...q, queued: true }, v, true)); while (plans.size > 12) plans.delete(plans.keys().next().value); return; }   // câu xếp hàng sau câu đang nói
-    const keep = mood; mood = { ...mood }; try { planOut({ ...q, tel: true, keep: q.tag || true, items: (Array.isArray(q.items) ? q.items : []).slice(0, 2) }, v, true); } catch {} mood = keep;
+    if (q.id) { const o = planOut({ ...q, queued: true }, v, true); plans.set(q.id, o); if (q.tag && o.clips?.[0]) o.clips[0].then(() => D.dispatchEvent(new CustomEvent('ggdoc:state', { detail: JSON.stringify({ id: q.tag, st: 'ready' }) })), () => {}); while (plans.size > 12) plans.delete(plans.keys().next().value); return; }   // câu xếp hàng sau câu đang nói
+    const keep = mood; mood = { ...mood }; try { planOut({ ...q, tel: true, keep: q.tag || true, items: (Array.isArray(q.items) ? q.items : []).slice(0, q.all ? 4 : 2) }, v, true); } catch {} mood = keep;
   });
   heed('ggdoc:stop', () => { if (!Q && busy()) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.30.0');
+  D.documentElement.setAttribute('data-ggdoc', '2.31.0');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); } catch {}
