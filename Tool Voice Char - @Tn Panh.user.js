@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.34.0
+// @version      2.35.0
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -28,8 +28,11 @@
 
   /* ---------- Lưu trữ: nằm trong kho riêng của script, trang web không đọc được ---------- */
   const hasGM = typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
-  const load = (k, d) => { try { const v = hasGM ? GM_getValue(k) : localStorage.getItem('ggdoc_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
-  const save = (k, v) => { try { const s = JSON.stringify(v); hasGM ? GM_setValue(k, s) : localStorage.setItem('ggdoc_' + k, s); } catch {} };
+  const KEEP = { chats: x => x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length, favs: x => Array.isArray(x) && x.length }, spare = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('ggdoc_keep_' + k) || 'null'); localStorage.setItem('ggdoc_keep_' + k, JSON.stringify(v)); } catch {} return null; };
+  let deepKeep = null;                                           // bản dự phòng thứ hai, gắn khi kho âm thanh đã mở
+  const load0 = (k, d) => { try { const v = hasGM ? GM_getValue(k) : localStorage.getItem('ggdoc_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+  const load = (k, d) => { const v = load0(k, d), ok = KEEP[k]; if (!ok || ok(v)) return v; const b = spare(k); if (b && b.v && ok(b.v)) { save(k, b.v); return b.v; } return v; };
+  const save = (k, v) => { if (KEEP[k]) { spare(k, { v, t: Date.now() }); deepKeep?.(k, v); } try { const s = JSON.stringify(v); hasGM ? GM_setValue(k, s) : localStorage.setItem('ggdoc_' + k, s); } catch {} };
 
   const RX_VOICE = /fish\.audio\/(?:[a-z-]{2,6}\/)?m\/([0-9a-f]{32})/i, RX_KEY = /sk-fish-[\w-]{16,200}/;
 
@@ -874,12 +877,12 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   function setVoices(v) {
     v = dedupe(v); chats = load('chats', {});
     if (v.length) chats[cid] = { voices: v, t: Date.now() }; else delete chats[cid];
-    const ks = Object.keys(chats); if (ks.length > 120) ks.sort((a, b) => chats[a].t - chats[b].t).slice(0, ks.length - 120).forEach(k => delete chats[k]);
+    const ks = Object.keys(chats); if (ks.length > 1500) ks.sort((a, b) => chats[a].t - chats[b].t).slice(0, ks.length - 1500).forEach(k => delete chats[k]);
     save('chats', chats);
   }
   let favs = load('favs', []);               // [{ id, name, g, lang }]
   const isFav = id => favs.some(f => f.id === id);
-  const saveFavs = () => save('favs', favs = favs.slice(-300));
+  const saveFavs = () => save('favs', favs = favs.slice(-1000));
   function flipFav(a, lang) { favs = load('favs', []); if (isFav(a.id)) favs = favs.filter(f => f.id !== a.id); else favs.push({ id: a.id, name: a.name || '', g: a.g || '', lang }); saveFavs(); }
   const altText = a => `${linkOf(a.id)}${a.name ? ' ' + a.name : ''}${GEN[a.g] ? ` (${GEN[a.g].toLowerCase()})` : ''}`;
   const favCode = () => Object.keys(LANGS).map(l => { const x = favs.filter(f => f.lang === l); return x.length ? `[kho giọng | ${l} | ${x.map(altText).join(', ')}]` : ''; }).filter(Boolean).join('\n');
@@ -960,6 +963,9 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   let dbp = null; const mem = new Map();
   const db = () => dbp || (dbp = new Promise(r => { try { const q = indexedDB.open('ggdoc', 1); q.onupgradeneeded = () => q.result.createObjectStore('a'); q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch { r(null); } }));
   const idb = async (mode, fn) => { const d = await db(); if (!d) return null; return new Promise(r => { try { const q = fn(d.transaction('a', mode).objectStore('a')); q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch { r(null); } }); };
+  /* Mỗi lần đổi giọng hay yêu thích thì ghi thêm một bản vào đây. Kho chính mất (gỡ tool cài lại, đổi tên tool) thì lấy lại từ bản này. */
+  const KP = 'keep|'; deepKeep = (k, v) => { idb('readwrite', s => s.put({ b: null, v, t: 9e15 }, KP + k)); };
+  setTimeout(async () => { for (const k of Object.keys(KEEP)) { const now = load(k, null); if (KEEP[k](now)) { deepKeep(k, now); if (!spare(k)) spare(k, { v: now, t: Date.now() }); continue; } if (spare(k)) continue; const o = await idb('readonly', s => s.get(KP + k)); if (o && KEEP[k](o.v)) { save(k, o.v); if (k === 'favs') favs = o.v; else chats = o.v; if (open && view === 'home') renderSheet(); } } }, 400);
   async function putClip(k, buf) {
     mem.set(k, buf); if (mem.size > 12) mem.delete(mem.keys().next().value);
     await idb('readwrite', s => s.put({ b: buf, t: Date.now() }, k));
@@ -1554,6 +1560,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   }
   let beats = 0;
   D.addEventListener('visibilitychange', () => { if (D.hidden) flush(); else { sync(); inbox(); } });
+  W.addEventListener('pagehide', () => flush());
   function inbox() {
     if (D.hidden) return; if (beats++ % 4 === 0 && !draft) sync();
     const nk = load('newkey', null); if (nk) { save('newkey', null); if (Date.now() - nk.t < 36e5) { flush(); draft = null; save('pend', null); view = 'fish'; if (!open) openSheet(true); tryKey(nk.k); } }
@@ -1747,7 +1754,7 @@ input,select{width:100%;min-height:48px;border:1px solid var(--g-line);border-ra
     if (d.pic !== undefined) setPic(ns, d.pic); else if (x[d.i] && !ns.some(n => x[d.i].names.includes(n))) { const p = x[d.i].names.map(n => pics[picKey(n)]).find(Boolean); if (p) setPic(ns, p); }
     if (d.i >= 0 && x[d.i]) x[d.i] = v; else x.push(v); setVoices(x); if (dels[cid]) setDel(ns, false); d.i = voices().findIndex(o => o.names.some(a => norm(a) === norm(ns[0]))); d.dirty = false; d.saw = 1; return v;
   }
-  const touch = now => { if (!draft) return; draft.dirty = true; if (now) commit(); };
+  let typeT = 0; const touch = now => { if (!draft) return; draft.dirty = true; clearTimeout(typeT); if (now) return commit(); const d = draft; if (d.names.trim() && (d.alts.length || d.i >= 0)) typeT = setTimeout(() => { if (draft === d && d.dirty && d.names.trim()) commit(); }, 700); };
   const flush = () => (draft && draft.dirty ? commit() : null);
   const needKey = v => v && v.id && !isVN(v.id) && !key;
   const saidSaved = v => { if (v) toast(needKey(v) ? `Đã lưu giọng cho ${v.names[0]}. Nối Fish thì mới nghe được giọng này.` : `Đã lưu giọng cho ${v.names[0]}.`, needKey(v)); };
@@ -2221,7 +2228,7 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
   function spokenOf(it, v) {
     const raw = String(it.text || '').slice(0, 1500); let lang, text;
     if (rxAny.test(raw)) { text = clean(raw.replace(/[（(][^（()）]*[）)]/g, x => rxAny.test(x) ? x : ' ')); lang = rxCyr.test(text) && !rxCJK.test(text) ? 'ru' : rxHangul.test(text) ? 'ko' : rxKana.test(text) ? 'ja' : rxZh.test(text) ? 'zh' : v && /zh|ja/.test(v.lang) ? v.lang : 'zh'; }
-    else { lang = latinLang(raw.replace(/[（(][^（()）]*[）)]/g, ' '), new Set(v && /en|fr/.test(v.lang) ? [v.lang] : [])) || 'vi'; text = lang === 'vi' ? cleanVi(raw) : cleanLatin(raw); }
+    else { const pure = raw.replace(/\[[^\]]*\]|[（(][^（()）]*[）)]/g, ' ').normalize('NFC'), west = v && /^(?:en|fr)$/.test(v.lang) ? v.lang : '', viet = /[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủũứừửữựỳỵỷỹ]/iu.test(pure); lang = west && !viet ? west : latinLang(pure, new Set(west ? [west] : [])) || 'vi'; text = lang === 'vi' ? cleanVi(raw) : cleanLatin(raw); }
     const vp = v?.lang === 'vi' && lang !== 'vi' && viPart((raw.match(/[（(]([^（()）]{2,300})[）)]\s*$/) || [])[1]); if (vp) { const cue = (raw.match(/^\s*((?:\[[^\]]{1,90}\]\s*)+)/) || [])[1] || ''; return { text: [...raw.matchAll(/[（(]([^（()）]{2,300})[）)]/g)].map(m => viPart(m[1])).filter(Boolean).join(' '), lang: 'vi', tone: String(it.tone || '').slice(0, 120), inner: cue + [...raw.matchAll(/[（(]([^（()）]{2,300})[）)]/g)].map(m => viPart(m[1])).filter(Boolean).join(' '), tr: '' }; }
     if (!/\p{L}/u.test(text)) return null; const foreign = rxAny.test(raw), noTr = raw.replace(/[（(][^（()）]*[）)]/g, x => foreign && !rxAny.test(x) ? ' ' : x), tone = String(it.tone || '').slice(0, 120);
     return { text, lang, tone, inner: noTr, tr: foreign || lang !== 'vi' ? (raw.match(/[（(]([^）)]{2,300})[）)]/) || [])[1] || '' : '' };
@@ -2312,8 +2319,9 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
   const native = v => isVN(v.id) || cfg.model !== FREE;                 // máy chủ tự đổi được tốc độ
   /* Khi gọi: giữ đúng chất giọng đã chọn. Bỏ các lời dặn làm giọng trầm, khàn, đục; giữ cảm xúc, nhịp, hơi thở, tiếng cười */
   const TIMBRE = /(?<![a-z])(?:low(?:er|ered|ering)?|deep(?:er|ly)?|husky|hoarse(?:ly)?|rasp(?:y|ing)|gravelly|rough|muffled|whisper(?:s|ed|ing)?|breathy|velvety|murmur(?:ing)?|mumbl(?:ing|ed)|flat|monotone|dull|hollow|heavy|dark|barely (?:audible|above|a whisper)|under (?:his|her|the|their)? ?breath|close to the (?:mic|ear)|very close|pitch drop\w*|voice drop\w*|dropp(?:ing|ed)|drawl|nasal|congested|pressed|growl\w*|half awake|drowsy|pillow)(?![a-z])/i;
-  const trueVoice = x => x.replace(/\[([^\]]+)\]\s*/g, (w, a) => { if (!TIMBRE.test(a)) return w; const l = a.split(/,\s*/).filter(p => !TIMBRE.test(p)); return l.length ? `[${l.join(', ')}] ` : ''; });
-  const fluent = x => { let dots = 0; return x.replace(/\[(?:long-)?break\]\s*/g, '').replace(/…+|\.{3,}/g, (w, i, a) => { const end = !/[\p{L}\p{N}]/u.test(a.slice(i + w.length).replace(/^\s*\[[^\]]*\]/, '').slice(0, 2)); return end || !dots++ ? '…' : /[\u3040-\u30ff\u4e00-\u9fff]/.test(a) ? '，' : ', '; }); };
+  const LIGHT = [[/whisper|breath|murmur|mumbl|close to the/i, 'quietly, just for you'], [/hoarse|husky|rasp|gravel|rough|congest/i, 'voice a little worn'], [/flat|monotone|dull|hollow/i, 'restrained'], [/low|deep|dropp?|heavy|dark/i, 'quieter and calmer'], [/drowsy|half awake/i, 'sleepy']];
+  const trueVoice = x => x.replace(/\[([^\]]+)\]\s*/g, (w, a) => { if (!TIMBRE.test(a)) return w; const l = [...new Set(a.split(/,\s*/).map(p => (TIMBRE.test(p) ? LIGHT.find(y => y[0].test(p))?.[1] : p)).filter(Boolean))]; return l.length ? `[${l.join(', ')}] ` : ''; });
+  const fluent = x => { let dots = 0; let kept = 0; return x.replace(/\[(?:long-)?break\]\s*/g, (w, i, a) => (!kept && /[^\s。！？!?.”"\]]\s*$/.test(a.slice(0, i)) && ++kept ? '[break] ' : '')).replace(/…+|\.{3,}/g, (w, i, a) => { const end = !/[\p{L}\p{N}]/u.test(a.slice(i + w.length).replace(/^\s*\[[^\]]*\]/, '').slice(0, 2)); return end || !dots++ ? '…' : /[\u3040-\u30ff\u4e00-\u9fff]/.test(a) ? '，' : ', '; }); };
   const inWay = (u, way) => (way && way.cue ? { ...u, text: br(way.cue) + ' ' + u.text } : u);
   /* Chia lời thành đoạn và xin giọng luôn. Không cắt giữa câu nào. */
   function planOut(q, v, urgent) {
@@ -2377,7 +2385,7 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
   heed('ggdoc:stop', () => { if (!Q && busy()) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.34.0');
+  D.documentElement.setAttribute('data-ggdoc', '2.35.0');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); } catch {}
