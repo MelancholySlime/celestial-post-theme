@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.32.0
+// @version      2.33.0
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -596,6 +596,19 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     const p = personaOf(v); if (!p?.t[0]) return c; const all = c.join(', '), kind = KIND.find(k => k[1].test(all))?.[0]; if (!kind) return c;
     const rest = c.filter(x => !KIND.some(k => k[1].test(x))).slice(0, 2); return [...rest, TYPE[p.t[0]][2][kind]];
   }
+  /* Chỉ dẫn AI ghi sẵn trong câu ([giận dữ], [dỗi]...) cũng phải theo tính cách: người lạnh giận khác người sôi nổi giận.
+     Giữ chữ của AI, thêm cách riêng của nhân vật vào chỗ có cảm xúc đầu tiên. Khóc nấc, vỡ òa thì để nguyên. */
+  const WILD = /sob|crying|burst|breaking|scream|shout|panick|whisper/;
+  function flavor(ai, v) {
+    const p = personaOf(v), T = p?.t[0] && TYPE[p.t[0]][2]; if (!ai || !T) return ai; let n = 0, any = false; const cues = [];
+    let rich = ai.rich.replace(/\[([^\]]+)\]/g, (w, c) => {
+      if (SOUND.test(c)) { cues.push(c); return w; } any = true; const k = !WILD.test(c) && n < 2 && KIND.find(x => x[1].test(c))?.[0], add = k && T[k]; if (!add || c.includes(add) || cues.some(x => x.includes(add))) { cues.push(c); return w; }
+      n++; const y = [...c.split(/,\s*/).slice(0, 2), add].join(', '); cues.push(y); return br(y);
+    });
+    // Câu chỉ có tiếng thở, tiếng cười hay chỉ dẫn nhịp: vẫn nói bằng dáng thường ngày của nhân vật
+    if (!n && !WILD.test(ai.cues.join()) && (!any || !KIND.some(x => x[1].test(ai.cues.join())))) { const b = baseOf(v); if (b) { rich = rich.replace(/^((?:\s*\[(?:[^\]]+)\]\s*)*)/, (w, h) => h + br(b) + ' '); cues.push(b); } }
+    return { ...ai, rich, cues };
+  }
   /* ---------- Nghe chính lời thoại ----------
      Lời dẫn không phải lúc nào cũng nói rõ, nên đọc cả câu thoại lẫn bản dịch đi kèm: xin đừng đi, xin lỗi, sợ, nhớ... */
   const SAY = [
@@ -646,7 +659,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   const fade = t => t.replace(/(?:。|(?<!\.)\.)$/, '……');
   // Trả về { rich: câu gửi Fish, cues: các cách nói }
   function actOf(l, v, depth = 0) {
-    const none = { rich: l.text, cues: [], keep: '' }; if (!cfg.feel) return none; if (l.ai) return l.ai;
+    const none = { rich: l.text, cues: [], keep: '' }; if (!cfg.feel) return none; if (l.ai) return flavor(l.ai, v);
     const x = scanFeel(l.nar || '', 'end'), y = scanFeel(plain(l.after).slice(0, 90), 'start');
     const sents = sentsOf(l.text), arc = sents.length > 1 && x.mood && y.mood && x.mood[0].c !== y.mood[0].c;
     const f = {}; for (const g of new Set([...Object.keys(x), ...Object.keys(y)])) f[g] = arc ? x[g] : [...(x[g] || []), ...(y[g] || [])].sort((p, q) => p.d - q.d);
@@ -2214,7 +2227,7 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
     if (mood.who !== who || Date.now() - mood.at > 24e4) mood = { who, at: 0, wet: 0 };
     ls.forEach((x, i) => {
       if (!cfg.feel) return Object.assign(x, { cues: [], rich: x.text, st: 0, rest: [], n: [...x.text].length });
-      const ai = richOf('', x.inner, rxAny.test(x.inner) ? undefined : x.lang), l = { text: x.text, lang: x.lang, tr: x.tr, nar: x.tone, after: '', before: '', prev: '', i, turn: null, wet: mood.wet }, a = actOf(l, v), hint = tagCues(x.tone).slice(0, 2);
+      const ai = flavor(richOf('', x.inner, rxAny.test(x.inner) ? undefined : x.lang), v), l = { text: x.text, lang: x.lang, tr: x.tr, nar: x.tone, after: '', before: '', prev: '', i, turn: null, wet: mood.wet }, a = actOf(l, v), hint = tagCues(x.tone).slice(0, 2);
       let cues = a.cues, rich = a.rich;
       if (ai) { cues = ai.cues; rich = ai.rich; const own = !/^\s*\[/.test(rich) && (hint[0] || a.cues[0]); if (own) { cues = [own, ...cues]; rich = br(own) + ' ' + rich; } }
       else if (hint.length) { cues = [...new Set([...hint, ...a.cues])].slice(0, 3); rich = cues.map(br).join(' ') + ' ' + rich.replace(/^(?:\s*\[(?!gasping|sobbing|sniffling)[^\]]*\])+\s*/, ''); }
@@ -2358,7 +2371,7 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
   heed('ggdoc:stop', () => { if (!Q && busy()) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.32.0');
+  D.documentElement.setAttribute('data-ggdoc', '2.33.0');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); } catch {}

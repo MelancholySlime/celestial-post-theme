@@ -2,7 +2,7 @@
 // @name         Tool Chat & Call - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      3.14.0
+// @version      3.15.0
 // @description  Nhắn tin, gọi điện với char, char cũng tự nhắn cho bạn. Giao diện như ứng dụng nhắn tin, gọi điện và ghi âm nghe được khi có Tool Voice Char. Chạy trên Google AI Studio, không cần API
 // @match        https://aistudio.google.com/*
 // @grant        GM_getValue
@@ -12,11 +12,11 @@
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
-/* Tool Chat & Call v3.14.0 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
+/* Tool Chat & Call v3.15.0 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
 (() => {
 const main = PRE => {
   if (document.documentElement.hasAttribute('data-ggmsg-app')) return;
-  document.documentElement.setAttribute('data-ggmsg-app', '3.14.0');
+  document.documentElement.setAttribute('data-ggmsg-app', '3.15.0');
 
   /* ================= Lưu trữ ================= */
   const NS = 'ggmsg:';
@@ -498,7 +498,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
   const brief = t => call.st === 'on' && call.okd && !!t.prof && (call.told || 0) % 10 !== 0;
   function callBrief(t) {
     const w = wayOf(t).talk, k = tongue(t), g = TONGUE[k], n = t.name, now = call.state;
-    return `${preTold(t) ? preTold(t) + '\n\n' : ''}${opened(t) ? opened(t) + '\n\n' : ''}${relay(t) ? `Lượt riêng của ${n}, không thuộc truyện trong chat này. ` : ''}Vẫn trong cuộc gọi, theo đúng các luật gọi điện ở trên${now ? `, hoàn cảnh: ${now}` : ''}. ${n} đáp ngay lời user vừa nói, ${w === 'chatty' ? '3 đến 5 câu' : w === 'quiet' ? '1 đến 2 câu ngắn' : '1 đến 3 câu'}, không lặp ý cũ.${g && k !== 'vi' ? ` Nói thuần ${g[1]}, mỗi câu kèm bản dịch tiếng Việt trong (...) ở cuối.` : ''} Sắc giọng hợp đúng lúc này, không diễn quá. Chỉ trả về JSON này, không thêm khóa khác:
+    return `${preTold(t) ? preTold(t) + '\n\n' : ''}${opened(t) ? opened(t) + '\n\n' : ''}${relay(t) ? `Lượt riêng của ${n}, không thuộc truyện trong chat này. ` : ''}Vẫn trong cuộc gọi, theo đúng các luật gọi điện ở trên${now ? `, hoàn cảnh: ${now}` : ''}. ${n} đáp ngay lời user vừa nói, ${w === 'chatty' ? '3 đến 5 câu' : w === 'quiet' ? '1 đến 2 câu ngắn' : '1 đến 3 câu'}, không lặp ý cũ.${g && k !== 'vi' ? ` Nói thuần ${g[1]}, mỗi câu kèm bản dịch tiếng Việt trong (...) ở cuối.` : ''} Sắc giọng phản ứng theo đúng lời vừa nghe và lộ ra theo tính cách${t.traits ? ` (${t.traits.slice(0, 90)})` : ''}, đổi khi cảm xúc đổi, không để cả cuộc gọi một màu, cũng không diễn quá. Chỉ trả về JSON này, không thêm khóa khác:
 \`\`\`json
 { "messages": [{ "type": "voice", "voice": { "transcript": "[sắc giọng] lời nói${g && k !== 'vi' ? ' (bản dịch)' : ''}", "tone_hint": "" } }], "next_open": { "ask": "", "any": "" }, "if_silent": [{ "after_sec": 8, "transcript": "" }] }
 \`\`\`
