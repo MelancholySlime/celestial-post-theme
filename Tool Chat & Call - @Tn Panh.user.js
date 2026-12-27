@@ -2,7 +2,7 @@
 // @name         Tool Chat & Call - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      3.18.0
+// @version      3.19.0
 // @description  Nhắn tin, gọi điện với char, char cũng tự nhắn cho bạn. Giao diện như ứng dụng nhắn tin, gọi điện và ghi âm nghe được khi có Tool Voice Char. Chạy trên Google AI Studio, không cần API
 // @match        https://aistudio.google.com/*
 // @grant        GM_getValue
@@ -12,11 +12,11 @@
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
-/* Tool Chat & Call v3.18.0 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
+/* Tool Chat & Call v3.19.0 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
 (() => {
 const main = PRE => {
   if (document.documentElement.hasAttribute('data-ggmsg-app')) return;
-  document.documentElement.setAttribute('data-ggmsg-app', '3.18.0');
+  document.documentElement.setAttribute('data-ggmsg-app', '3.19.0');
 
   /* ================= Lưu trữ ================= */
   const NS = 'ggmsg:';
@@ -1606,7 +1606,28 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
   }).observe(document.body, { childList: true, subtree: true });
 
   /* Bàn phím ảo: thu ứng dụng vừa phần còn nhìn thấy */
-  function fit() { const v = window.visualViewport; if (v && narrow()) { callEl.style.height = v.height + 'px'; callEl.style.top = v.offsetTop + 'px'; } else callEl.style.height = callEl.style.top = ''; if (!v || !narrow()) { app.style.height = app.style.top = ''; return; } app.style.height = v.height + 'px'; app.style.top = v.offsetTop + 'px'; const b = app.querySelector('.msgs') && app.querySelector('.body'); if (b && shadow.activeElement) b.scrollTop = b.scrollHeight; }
+  /* Safari trên iPhone không thu trang khi bàn phím hiện mà đẩy cả trang lên, và hay báo trễ.
+     Nên: thu khung chat ngay lúc chạm vào ô gõ, trang bị đẩy thì kéo về, rồi canh lại vài lần. */
+  const iOS = /iP(?:hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
+  let fullH = 0, fullW = 0, keyH = 0, typeAt = 0;
+  const field = () => { const e = shadow.activeElement; return e && (e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && !/^(?:file|checkbox|radio|range|button)$/.test(e.type))) ? e : null; };
+  function fitPhone() {
+    const v = window.visualViewport; if (!v || !narrow()) { for (const e of [app, callEl]) e.style.height = e.style.top = ''; return; }
+    if (fullW !== innerWidth) { fullW = innerWidth; fullH = keyH = 0; } fullH = Math.max(fullH, innerHeight, v.height);
+    const on = isOpen() || !callEl.hidden, f = on && field(), small = v.height < fullH * .8;
+    if (on && (v.offsetTop > 1 || scrollY > 1)) window.scrollTo(0, 0);
+    if (f && small) keyH = v.height;
+    const hh = Math.round(f && !small && Date.now() - typeAt < 900 ? keyH || fullH * .5 : v.height), y = Math.max(0, v.offsetTop);
+    for (const e of [app, callEl]) { e.style.height = hh + 'px'; e.style.top = y + 'px'; }
+    if (!f) return; const b = f.closest('.body'); if (!b) { if (app.querySelector('.msgs')) { const m = app.querySelector('.body'); m.scrollTop = m.scrollHeight; } return; }
+    const p = b.getBoundingClientRect(), q = f.getBoundingClientRect(); if (q.bottom > p.bottom - 8) b.scrollTop += q.bottom - p.bottom + 24; else if (q.top < p.top) b.scrollTop -= p.top - q.top + 24;
+  }
+  if (iOS) {
+    const again = () => { typeAt = Date.now(); fitPhone(); for (const ms of [60, 180, 350, 600, 1000, 1600]) setTimeout(fitPhone, ms); };
+    for (const e of [app, callEl]) { e.addEventListener('focusin', again); e.addEventListener('focusout', again); }
+    app.style.boxShadow = '0 0 0 100vmax var(--bg)';
+  }
+  function fit() { if (iOS) { fitPhone(); return; } const v = window.visualViewport; if (v && narrow()) { callEl.style.height = v.height + 'px'; callEl.style.top = v.offsetTop + 'px'; } else callEl.style.height = callEl.style.top = ''; if (!v || !narrow()) { app.style.height = app.style.top = ''; return; } app.style.height = v.height + 'px'; app.style.top = v.offsetTop + 'px'; const b = app.querySelector('.msgs') && app.querySelector('.body'); if (b && shadow.activeElement) b.scrollTop = b.scrollHeight; }
   if (window.visualViewport) { visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); }
   /* Gõ trong ứng dụng thì phím tắt của trang không chạy theo */
   for (const e of ['keydown', 'keyup', 'keypress', 'paste']) callEl.addEventListener(e, x => x.stopPropagation());
