@@ -2,7 +2,7 @@
 // @name         Tool Chat & Call - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      3.17.0
+// @version      3.18.0
 // @description  Nhắn tin, gọi điện với char, char cũng tự nhắn cho bạn. Giao diện như ứng dụng nhắn tin, gọi điện và ghi âm nghe được khi có Tool Voice Char. Chạy trên Google AI Studio, không cần API
 // @match        https://aistudio.google.com/*
 // @grant        GM_getValue
@@ -12,11 +12,11 @@
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
-/* Tool Chat & Call v3.17.0 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
+/* Tool Chat & Call v3.18.0 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
 (() => {
 const main = PRE => {
   if (document.documentElement.hasAttribute('data-ggmsg-app')) return;
-  document.documentElement.setAttribute('data-ggmsg-app', '3.17.0');
+  document.documentElement.setAttribute('data-ggmsg-app', '3.18.0');
 
   /* ================= Lưu trữ ================= */
   const NS = 'ggmsg:';
@@ -686,7 +686,7 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
     if (recalled(m)) return h('div', { class: 'b gone' }, 'Đã thu hồi một tin nhắn');
     const a = m.from === 'char' ? { role: 'button', tabindex: 0, onclick: tap, onkeydown: e => { if (e.key === 'Enter') tap(); } } : {};
     if (m.k === 'photo') return h('div', { class: 'b photo', ...a }, h('i', {}, ico('img', 34, 1.4)), h('span', {}, m.text));
-    if (m.k === 'voice') return h('div', { class: 'b voice' + (playing === m.id ? ' on' : ''), ...a }, h('button', { class: 'pl', 'aria-label': playing === m.id ? 'Dừng' : 'Nghe tin thoại', onclick: e => { e.stopPropagation(); playMsg(m); } }, ico(playing === m.id ? 'pause' : 'play', 19)), h('em', {}, bars.map(x => h('i', { style: `height:${x}px` }))), h('span', {}, m.dur), (m.inc || heard.has(m.id)) && m.text && h('p', {}, noTone(m.text)));
+    if (m.k === 'voice') return h('div', { class: 'b voice' + (playing === m.id ? ' on' : ''), 'data-v': m.id, ...a }, h('button', { class: 'pl', 'aria-label': playing === m.id ? 'Dừng' : 'Nghe tin thoại', onclick: e => { e.stopPropagation(); playMsg(m); } }, ico(playing === m.id ? 'pause' : 'play', 19)), h('em', {}, bars.map(x => h('i', { style: `height:${x}px` }))), h('span', {}, m.dur), (m.inc || heard.has(m.id)) && m.text && h('p', {}, noTone(m.text)));
     const two = m.from === 'char' && (ALIEN.test(m.text) || !VDAU.test(m.text.replace(/[（(][^（()）]*[）)]$/, ''))) && m.text.match(/^([^（()）]+?)\s*[（(]([^（()）]*\p{sc=Latin}{2}[^（()）]*)[）)]$/u);
     return h('div', { class: 'b' + (BIG.test(m.text) ? ' big' : ''), ...a }, two ? [two[1], h('small', { class: 'vi' }, two[2])] : m.text);
   }
@@ -1136,11 +1136,13 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
     const p = t.prep; c.state = p.state; c.pre = true; c.okd = !p.lite; c.told = p.lite ? 0 : 1; c.preSaid = [p.hello, ...p.first.map(x => x.text)].join(' ');
     setTimeout(() => { if (call !== c || c.st !== 'dial') return; connect(); c.met = true; const ln = [{ text: p.hello }, ...p.first].map((m, i) => ({ id: uid(), at: Date.now() + i, from: 'char', k: 'voice', dur: `0:${p2(Math.min(59, Math.max(2, Math.round(bareCue(m.text).length / 12))))}`, text: m.text, tone: m.tone || '', shown: true, read: true, used: true, inc: true, cid: c.cid })); edit(t.id, x => { delete x.prep; x.msgs.push(...ln); }); delete prepAt[t.id]; drawCall(true); utterAll(ln); setTimeout(() => { if (call === c) readyUp(c, { next_open: p.open }); }, 0); }, Math.max(0, 1100 - (Date.now() - c.at)));
   }
-  /* Tin ghi âm: vừa hiện ra là xin giọng sẵn, chạm vào là nghe liền. Mở chat cũ thì chỉ lo hai tin mới nhất. */
-  const madeV = new Set();
+  /* Tin ghi âm: vừa hiện ra là xin giọng sẵn, chạm vào là nghe liền. Mở chat cũ thì lo hai tin mới nhất trước, rồi tới các tin đang nằm trên màn hình đã dừng lướt. */
+  const madeV = new Set(); let seenV = '', oldV = 0;
+  const inSight = () => [...shadow.querySelectorAll('.b.voice[data-v]')].filter(e => { const r = e.getBoundingClientRect(); return r.height && r.bottom > 60 && r.top < innerHeight - 60; }).map(e => e.dataset.v);
   function voiceReady() {
     const t = isOpen() && view === 'chat' && !call && !document.hidden && canSay() && byId(tid); if (!t) return;
-    const m = t.msgs.filter(x => x.k === 'voice' && x.from === 'char' && x.shown && !x.inc && x.text).slice(-2).find(x => !madeV.has(x.id)); if (!m) return; madeV.add(m.id); tellWho(t);
+    const vs = t.msgs.filter(x => x.k === 'voice' && x.from === 'char' && x.shown && !x.inc && x.text); let m = vs.slice(-2).find(x => !madeV.has(x.id));
+    if (!m) { const see = inSight(), k = see.join(); if (k !== seenV) { seenV = k; return; } if (Date.now() - oldV < 2500) return; m = vs.filter(x => see.includes(x.id)).reverse().find(x => !madeV.has(x.id)); if (m) oldV = Date.now(); } if (!m) return; madeV.add(m.id); tellWho(t);
     send2('warm', { msg: true, name: t.name, path: t.path, tel: false, way: outWay(t, false), items: [{ text: m.text, tone: m.tone }] });
   }
   let relP = '';
