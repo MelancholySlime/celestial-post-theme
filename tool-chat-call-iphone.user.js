@@ -2,7 +2,7 @@
 // @name         Tool Chat & Call - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      3.19.0.1
+// @version      3.20.0.1
 // @description  Nhắn tin, gọi điện với char, char cũng tự nhắn cho bạn. Giao diện như ứng dụng nhắn tin, gọi điện và ghi âm nghe được khi có Tool Voice Char. Chạy trên Google AI Studio, không cần API
 // @match        https://aistudio.google.com/*
 // @grant        GM_getValue
@@ -15,11 +15,11 @@
 // @grant        GM_registerMenuCommand
 // ==/UserScript==
 function start() {
-/* Tool Chat & Call v3.19.0.1 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
+/* Tool Chat & Call v3.20.0.1 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
 (() => {
 const main = PRE => {
   if (document.documentElement.hasAttribute('data-ggmsg-app')) return;
-  document.documentElement.setAttribute('data-ggmsg-app', '3.19.0.1');
+  document.documentElement.setAttribute('data-ggmsg-app', '3.20.0.1');
 
   /* ================= Lưu trữ ================= */
   const NS = 'ggmsg:';
@@ -1373,15 +1373,15 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
     rest(); boxCheck(); if (coverP !== path()) { coverP = path(); all = true; } if (all) { look = new WeakMap(); anew = true; } if (!anew && !stale.size) return;
     let after = '', fresh = false; const list = [], ids = keptIds(), old = stale; stale = new Set(); anew = false;
     const set = (t, k, v) => { if (v === null) { if (t.hasAttribute(k)) t.removeAttribute(k); } else if (t.getAttribute(k) !== v) t.setAttribute(k, v); };
-    const every = turnEls(); let ix = -1, near = spotsNow(every), hid = 0, bareU = null;
+    const every = turnEls(); let ix = -1, near = spotsNow(every), hid = 0, bareU = null, story = false;
     for (const t of every) {
       ix++; let g = look.get(t); if (!g || old.has(t)) look.set(t, g = glance(t)); const u = g.u;
       /* Trang có thể tạm gỡ chữ của lượt ở xa: khi đó tin theo dấu đã ghi trước */
-      if (g.empty) { const k = t.getAttribute('data-ggkind') || ((t.id && ids.has(t.id)) || near?.has(ix) ? 'reply' : ''); if (u) { after = k; bareU = k ? null : t; } if (k) list.push([t, k]); continue; }
+      if (g.empty) { const k = t.getAttribute('data-ggkind') || ((t.id && ids.has(t.id)) || near?.has(ix) ? 'reply' : ''); if (u) { after = k; bareU = k ? null : t; story = false; } if (k) list.push([t, k]); continue; }
       if (u) {
-        after = g.after;
+        after = g.after; story = !after;
       }
-      const k = after || (g.plan ? 'plan' : g.own ? 'reply' : '');
+      const k = after || (story ? '' : g.plan ? 'plan' : g.own ? 'reply' : ''); if (story && !u && g.own) slip(t);
       if (!u && g.own && bareU && !after) { set(bareU, 'data-ggkind', 'reply'); if (bareU.id) { ids.set(bareU.id, 1); fresh = true; } list.push([bareU, 'reply']); } bareU = null;
       if (spots && spotOk >= 0 && every.length >= spots.n && spots.l.has(ix)) { if (k && !spotOk) { spotOk = 1; again1 = true; } else if (!k) { spotOk = -1; near = null; } }
       if (t.id && ids.has(t.id) !== !!k) { fresh = true; if (k) ids.set(t.id, 1); else ids.delete(t.id); }
@@ -1392,6 +1392,9 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
     if (list.length && realPath(path())) saveSpots(every, new Set(list.map(x => x[0])));
     if (hid && !isOpen() && !call) wake(true);
   }
+  /* AI viết tiếp truyện mà lại trả lời kiểu tin nhắn, vì ngay trước đó có nhiều lượt nhắn riêng. Báo một lần để bạn chạy lại. */
+  const slips = new WeakSet(); let slipT = 0;
+  function slip(t) { if (slips.has(t) || turnEls().at(-1) !== t) return; if (writing()) { clearTimeout(slipT); slipT = setTimeout(() => t.isConnected && slip(t), 900); return; } slips.add(t); if (!isOpen() && !call) toast('AI trả lời truyện nhầm sang kiểu tin nhắn. Bạn bấm chạy lại (Rerun) lượt cuối nhé.'); }
   function boxCheck() {
     const j = getJob(); if (!j && !boxed) return; const e = composer(), on = !!(e && j && j.text && j.path === path() && e.value && sameText(e.value, j.text)); if (e && e.hasAttribute('data-ggbox') !== on) e.toggleAttribute('data-ggbox', on); boxed = on;
   }

@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.43.0.1
+// @version      2.44.0.1
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -1128,6 +1128,18 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   }
   for (const ev of ['pointerup', 'touchend', 'keydown']) W.addEventListener(ev, e => { if (e.isTrusted && (!unlocked || ac?.state !== 'running')) unlock(); }, { capture: true, passive: true });
 
+  /* iPhone, iPad: máy đang gạt im lặng thì Safari tắt luôn tiếng Web Audio dù thanh phát vẫn chạy. Trong lúc đọc thì báo với máy đây là
+     tiếng nghe như nhạc, video để vẫn ra loa; đọc xong trả lại như cũ, để không giữ loa và không vướng micro của AI Studio. */
+  let loudN = 0, loudT = 0, loudWas = null, loudTold = false;
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
+  async function loudly(f) {
+    clearTimeout(loudT); loudN++; const a = navigator.audioSession;
+    if (a) { try { if (loudWas === null && a.type !== 'playback') { loudWas = a.type || 'auto'; a.type = 'playback'; } } catch {} }
+    else if (IOS && !loudTold) { loudTold = true; toast('Nếu không nghe thấy gì, bạn tắt chế độ im lặng của máy nhé.'); }
+    try { return await f(); } finally { if (!--loudN) { clearTimeout(loudT); loudT = setTimeout(() => { if (loudN || loudWas === null) return; try { if (a.type === 'playback') a.type = loudWas; } catch {} loudWas = null; }, 4000); } }
+  }
+  const playBuf = (...x) => loudly(() => playBuf0(...x)), playPipe = (...x) => loudly(() => playPipe0(...x));
+
   let stopNow = null, token = 0, telNow = false;
   // Chỗ lặng nhất quanh mốc ước lượng: để biết đang đọc tới câu nào trong một đoạn liền
   function cutsOf(au, w) {
@@ -1162,7 +1174,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     const g = ac.createGain(); g.gain.value = vol; if (!(cfg.tel && (telNow || Q?.ls[Q.i]?.call))) { g.connect(ac.destination); return g; }
     let n = g; for (const [ty, f] of [['highpass', 230], ['lowpass', 5200], ['lowpass', 5200]]) { const q = ac.createBiquadFilter(); q.type = ty; q.frequency.value = f; n.connect(q); n = q; } const up = ac.createGain(); up.gain.value = 1.35; n.connect(up); up.connect(ac.destination); return g;
   }
-  async function playBuf(buf, tk, w, from = 0, onPart, st = 0, rest = [], way = null, slowBy = 1) {
+  async function playBuf0(buf, tk, w, from = 0, onPart, st = 0, rest = [], way = null, slowBy = 1) {
     if (!ac) unlock();
     try { if (ac && ac.state !== 'running') await Promise.race([ac.resume(), new Promise(r => setTimeout(r, 800))]); } catch {}
     let au; try { au = await ac.decodeAudioData(buf.slice(0)); } catch { au = null; }
@@ -1251,7 +1263,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   let onBegin = null, sayId = '', yieldId = '', yieldNow = null;                  // người nghe đã nói chen: dứt câu đang đọc rồi nhường
   let lag = .2;                                                  // đệm trước bao nhiêu giây; mạng chập chờn thì tự tăng
   /* Trả về số lần bị hụt tiếng */
-  async function playPipe(p, tk, w, onPart, way, lang, from = 0) {
+  async function playPipe0(p, tk, w, onPart, way, lang, from = 0) {
     if (!ac) unlock(); try { if (ac && ac.state !== 'running') await Promise.race([ac.resume(), new Promise(z => setTimeout(z, 800))]); } catch {} if (tk !== token) return 0;
     if (!ac || ac.state !== 'running') throw new FishErr(-3, 'Trình duyệt chưa cho phát tiếng. Chạm vào câu thoại để nghe.');
     const R = ac.sampleRate, step = p.sr * (way?.rate || 1) / R, out = sink(way?.vol || 1), live = new Set(), nap = ms => new Promise(z => setTimeout(z, ms)), long = () => p.n / p.sr;
@@ -2534,7 +2546,7 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
   heed('ggdoc:stop', () => { if (!Q && busy()) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.43.0.1');
+  D.documentElement.setAttribute('data-ggdoc', '2.44.0.1');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); GM_registerMenuCommand('Đưa nút về chỗ cũ', () => { cfg.side = 'right'; cfg.y = .27; save('cfg', cfg); place(); orb.hidden = false; toast('Nút đang ở mép phải màn hình.'); }); } catch {}
