@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.49.0.1
+// @version      2.51.0.1
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -1051,12 +1051,12 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   setTimeout(async () => { for (const k of Object.keys(KEEP)) { const now = load(k, null); if (KEEP[k](now)) { deepKeep(k, now); if (!spare(k)) spare(k, { v: now, t: Date.now() }); continue; } if (spare(k)) continue; const o = await idb('readonly', s => s.get(KP + k)); if (o && KEEP[k](o.v)) { save(k, o.v); if (k === 'favs') favs = o.v; else chats = o.v; if (open && view === 'home') renderSheet(); } } }, 400);
   async function putClip(k, buf) {
     mem.set(k, buf); if (mem.size > 12) mem.delete(mem.keys().next().value);
-    await idb('readwrite', s => s.put({ b: buf, t: Date.now() }, k));
-    const ks = await idb('readonly', s => s.getAllKeys()); if (!ks || ks.length <= 240) return;
-    const d = await db(), all = []; await new Promise(r => { const q = d.transaction('a').objectStore('a').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return r(); all.push([c.key, c.value.t]); c.continue(); }; q.onerror = r; });
-    all.sort((a, b) => a[1] - b[1]); for (const [x] of all.slice(0, 100)) await idb('readwrite', s => s.delete(x));
+    await idb('readwrite', s => s.put({ b: buf, t: Date.now(), c: /^(?:fs|vs)\|/.test(k) ? '' : dlOwn.get(k) || cid }, k)); if (stock && view !== 'dl') stock = null;
+    const ks = await idb('readonly', s => s.getAllKeys()); if (!ks || ks.length <= 1500) return;
+    const d = await db(), all = []; await new Promise(r => { const q = d.transaction('a').objectStore('a').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return r(); if (c.value.t < 9e15) all.push([c.key, c.value.t]); c.continue(); }; q.onerror = r; });
+    all.sort((a, b) => a[1] - b[1]); for (const [x] of all.slice(0, 150)) await idb('readwrite', s => s.delete(x));
   }
-  const getClip = async k => mem.get(k) || (await idb('readonly', s => s.get(k)))?.b || null;
+  const getClip = async k => mem.get(k) || (await Promise.race([idb('readonly', s => s.get(k)), new Promise(z => setTimeout(z, 2000))]))?.b || null;
 
   /* ---------- Gọi Fish ---------- */
   class FishErr extends Error { constructor(code, msg) { super(msg); this.code = code; } }
@@ -1199,9 +1199,15 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     p.fast = !!fast; jobAt.set(k, Date.now()); jobs.set(k, p); return p;
   }
 
-  const get = (url, headers, type) => new Promise((res, rej) => { const bad = m => rej(new FishErr(0, m || FISH_MSG[0]));
-    if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'GET', url, headers, responseType: type, timeout: 25000, anonymous: true, onload: r => r.status >= 200 && r.status < 300 ? res(type === 'json' ? (typeof r.response === 'object' && r.response ? r.response : JSON.parse(r.responseText)) : new Uint8Array(r.response).slice().buffer) : rej(new FishErr(r.status, FISH_MSG[r.status] || 'Fish trả về lỗi ' + r.status + '.')), onerror: () => bad(), ontimeout: () => bad('Fish trả lời quá lâu.') });
-    else fetch(url, { headers, credentials: 'omit' }).then(r => r.ok ? r[type === 'json' ? 'json' : 'arrayBuffer']() : Promise.reject()).then(res, () => bad()); });
+  const within = (p, ms, m) => new Promise((res, rej) => { const t = setTimeout(() => rej(new FishErr(0, m || 'Fish trả lời quá lâu.')), ms); Promise.resolve(p).then(x => { clearTimeout(t); res(x); }, e => { clearTimeout(t); rej(e); }); });
+  // Mỗi app chạy tool trả tệp tiếng về một kiểu khác nhau, gom hết về một dạng
+  async function toBuf(x) {
+    if (typeof x === 'string') { const d = /^data:[^,]*;base64,/.exec(x), t = d ? atob(x.slice(d[0].length)) : x; return Uint8Array.from(t, c => c.charCodeAt(0) & 255).buffer; }
+    if (x && typeof x.arrayBuffer === 'function') return x.arrayBuffer(); return x ? new Uint8Array(x.buffer || x, x.byteOffset || 0, x.byteLength).slice().buffer : new ArrayBuffer(0);
+  }
+  const get = (url, headers, type) => within(new Promise((res, rej) => { const bad = m => rej(new FishErr(0, m || FISH_MSG[0]));
+    if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'GET', url, headers, responseType: type, timeout: 25000, anonymous: true, onload: r => { try { if (!(r.status >= 200 && r.status < 300)) return rej(new FishErr(r.status, FISH_MSG[r.status] || 'Fish trả về lỗi ' + r.status + '.')); if (type === 'json') res(typeof r.response === 'object' && r.response ? r.response : JSON.parse(r.responseText || r.response)); else toBuf(r.response).then(res, () => bad()); } catch { bad(); } }, onerror: () => bad(), ontimeout: () => bad('Fish trả lời quá lâu.') });
+    else fetch(url, { headers, credentials: 'omit' }).then(r => r.ok ? r[type === 'json' ? 'json' : 'arrayBuffer']() : Promise.reject()).then(res, () => bad()); }), 27000);
   /* langs: một hay nhiều thứ tiếng. safe: chỉ giọng Fish cấp phép và giọng do AI thiết kế, không có giọng người dùng tải lên */
   function listVoices(q, langs, page, safe) {
     const p = new URLSearchParams({ page_size: 50, page_number: page, sort_by: q ? 'score' : 'task_count' }); if (q) p.set('title', q); for (const l of langs) p.append('language', l); if (safe) for (const x of ['licensed', 'voice_design']) p.append('source', x);
@@ -1264,7 +1270,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   async function playBuf0(buf, tk, w, from = 0, onPart, st = 0, rest = [], way = null, slowBy = 1) {
     if (!ac) unlock();
     try { if (ac && ac.state !== 'running') await Promise.race([ac.resume(), new Promise(r => setTimeout(r, 800))]); } catch {}
-    let au; try { au = await ac.decodeAudioData(buf.slice(0)); } catch { au = null; }
+    let au; try { au = await within(ac.decodeAudioData(buf.slice(0)), 10000); } catch { au = null; }
     if (tk !== token) return;
     if (!au || ac.state !== 'running') throw new FishErr(-3, 'Trình duyệt chưa cho phát tiếng. Chạm vào câu thoại để nghe.');
     au = stretch(au, slowBy); const cut0 = w ? cutsOf(au, w) : [0], long = breathe(au, st, rest), cuts = cut0.map(long.map); au = long.au; const off = cuts[from] || 0, rate = way?.rate || 1, vol = way?.vol || 1, len = (au.duration - off) / rate;
@@ -1548,20 +1554,42 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   }
   async function preview(v) { if (isVN(v.id)) return sample(v, 'vi'); stop(); const tk = token; try { const st = cfg.feel ? v.style || baseOf(v) : ''; await speak(withCue(SAMPLE[v.lang], st), v.lang, v, tk, st); } catch (e) { if (tk === token) toast(e.message, false, e.code === -5); } if (tk === token) setState('idle'); }
 
+  const isTone = b => { if (!b || b.byteLength < 500) return false; const c = new Uint8Array(b)[0]; return c !== 60 && c !== 123; };   // không phải trang web hay thư báo lỗi
+  const firstOf = ps => new Promise((res, rej) => { let n = ps.length; ps.forEach(p => p.then(res, e => { if (!--n) rej(e); })); });
   // Đoạn mẫu của giọng trên Fish, giữ lại trong máy để lần sau nghe ngay
   async function fishSample(a) {
-    const k = 'fs|' + a.id, hit = await getClip(k); if (hit) return hit; let u = a.audio;
-    if (!/^https:\/\//.test(u || '')) { const x = await get('https://api.fish.audio/model/' + a.id, { Authorization: 'Bearer ' + key }, 'json'); u = x.samples?.find(z => z.audio)?.audio; }
-    if (!/^https:\/\//.test(u || '')) return null; const b = await get(u, {}, 'arraybuffer'); if (b.byteLength < 500) return null; putClip(k, b); return b;
+    const k = 'fs|' + a.id, hit = await getClip(k); if (isTone(hit)) return hit; const web = /^https:\/\//;
+    const take = async u => { let got = false; const ok = b => { if (!isTone(b)) throw new Error('không phải âm thanh'); got = true; return b; };
+      const b = await firstOf([get(u, {}, 'arraybuffer').then(ok), new Promise(z => setTimeout(z, 2500)).then(() => { if (got) throw 0; return within(fetch(u, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)), 20000); }).then(ok)]); putClip(k, b); return b; };
+    if (web.test(a.audio || '')) { try { return await take(a.audio); } catch {} }     // link trong danh sách có thể đã hết hạn
+    const x = await get('https://api.fish.audio/model/' + a.id, { Authorization: 'Bearer ' + key }, 'json'), u = x.samples?.find(z => z.audio)?.audio; if (!web.test(u || '')) throw new Error('không có đoạn mẫu'); return take(u);
   }
-  // Nghe thử: ưu tiên đoạn mẫu có sẵn của giọng, không được thì tạo một câu ngắn
+  // Cho máy tự phát thẳng từ link, phải gọi ngay lúc chạm. Trang chặn thì bỏ qua, đã có đường tải về
+  function streamSample(u) {
+    const el = new Audio(); let dead = false; el.preload = 'auto';
+    const on = new Promise((res, rej) => { el.addEventListener('playing', () => dead ? el.pause() : res({ el }), { once: true }); el.addEventListener('error', rej, { once: true }); try { el.src = u; el.play()?.catch(rej); } catch (e) { rej(e); } });
+    return { on, drop() { dead = true; try { el.pause(); el.removeAttribute('src'); el.load(); } catch {} } };
+  }
+  const playEl = el => loudly(() => new Promise(r => { let at = -1, still = 0; const end = () => { clearInterval(t); stopNow = null; try { el.pause(); } catch {} r(); }, t = setInterval(() => { still = el.currentTime === at ? still + 1 : 0; at = el.currentTime; if (still > 5) end(); }, 1000); stopNow = end; el.addEventListener('ended', end); el.addEventListener('error', end); if (el.ended) end(); }));
+  // Nghe thử: nhiều đường chạy cùng lúc, đường nào có tiếng trước thì phát. Đoạn mẫu không tới thì tạo một câu ngắn
   async function sample(a, lang, style) {
-    stop(); const tk = token; setState('load');
+    stop(); const tk = token; setState('load'); let live = null, won = false;
     try {
-      let b = null; if (isVN(a.id)) { try { b = await vnSample(a.id); } catch { if (tk === token) { setState('idle'); toast('Chưa lấy được đoạn mẫu. Mở trang giọng của VieNeu để nghe.'); openFish(linkOf(a.id)); } return; } } else if (!style) { try { b = await fishSample(a); } catch {} }
-      if (tk !== token) return; if (!b) { if (Date.now() < fishRest) throw new FishErr(-2, 'Fish đang nghỉ một lát, bạn thử lại sau vài giây.'); b = await fishClip(withCue(SAMPLE[lang], style), lang, a.id, cfg.model === FREE); }
-      if (tk !== token) return; setState('play'); await playBuf(b, tk);
-    } catch (e) { if (tk === token) toast(e.message || 'Không nghe thử được giọng này.', e.code === 401); }
+      let g;
+      if (isVN(a.id)) { try { g = { b: await vnSample(a.id) }; } catch { if (tk === token) { setState('idle'); toast('Chưa lấy được đoạn mẫu. Mở trang giọng của VieNeu để nghe.'); openFish(linkOf(a.id)); } return; } }
+      else {
+        const ways = [], make = async () => { if (won || tk !== token) throw 0; if (Date.now() < fishRest) throw new FishErr(-2, 'Fish đang nghỉ một lát, bạn thử lại sau vài giây.'); if (!style) toast('Đoạn mẫu chưa tới, tool đang tạo một câu ngắn.'); return { b: await within(fishClip(withCue(SAMPLE[lang], style), lang, a.id, cfg.model === FREE), 40000) }; };
+        if (style) ways.push(make());
+        else {
+          if (/^https:\/\//.test(a.audio || '') && !mem.has('fs|' + a.id)) { live = streamSample(a.audio); ways.push(live.on); }
+          const got = fishSample(a).then(b => ({ b })); ways.push(got, Promise.race([got.then(() => 1, () => 0), new Promise(z => setTimeout(z, 8000))]).then(x => { if (x === 1) throw 0; return make(); }));
+        }
+        let why = null; ways.forEach(p => p.catch(e => { if (e instanceof FishErr && (!why || e.code)) why = e; }));
+        try { g = await firstOf(ways); } catch (e) { throw why || e; } won = true;
+      }
+      if (tk !== token) return; setState('play'); if (g.el) await playEl(g.el); else { live?.drop(); live = null; await playBuf(g.b, tk); }
+    } catch (e) { if (tk === token) toast(e?.message || 'Không nghe thử được giọng này.', e?.code === 401); }
+    finally { won = true; live?.drop(); }
     if (tk === token) setState('idle');
   }
 
@@ -2000,7 +2028,7 @@ input,select{width:100%;min-height:48px;border:1px solid var(--g-line);border-ra
   function renderSheet() {
     setTimeout(hideFab, 0);
     if (!open) return; const old = layer.querySelector('.sheet'), vk = view, y = old?.dataset.v === vk ? old.scrollTop : 0; hearBtn = null;
-    const s = h('div', { class: 'sheet' + (old ? '' : ' new'), role: 'dialog', 'aria-label': 'Đọc Thoại', 'data-v': vk }, ...(view === 'edit' ? editView() : view === 'lib' ? libView() : view === 'pick' ? pickView() : view === 'phone' ? phoneView() : view === 'use' ? useView() : view === 'act' ? actView() : view === 'tel' ? telView() : view === 'tale' ? taleView() : view === 'vn' ? vnView() : view === 'fish' ? fishView() : view === 'dir' ? dirView() : homeView()));
+    const s = h('div', { class: 'sheet' + (old ? '' : ' new'), role: 'dialog', 'aria-label': 'Đọc Thoại', 'data-v': vk }, ...(view === 'edit' ? editView() : view === 'lib' ? libView() : view === 'pick' ? pickView() : view === 'phone' ? phoneView() : view === 'use' ? useView() : view === 'act' ? actView() : view === 'tel' ? telView() : view === 'tale' ? taleView() : view === 'dl' ? dlView() : view === 'vn' ? vnView() : view === 'fish' ? fishView() : view === 'dir' ? dirView() : homeView()));
     layer.replaceChildren(h('div', { class: 'back', onclick: closeSheet }), s); s.scrollTop = y;
   }
   const DIRECTOR = `# DIỄN GIỌNG (áp dụng cho câu thoại tiếng Trung, Nhật, Hàn, Anh, Nga, Pháp, Việt)
@@ -2262,6 +2290,7 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
         nav('tel', 'Gọi điện', '', !cfg.call ? 'Đang tắt' : callOn() ? 'Đang gọi' : 'Tự nhận ra', () => go('tel')),
         sw('play', 'Tạo sẵn giọng', 'Chạm câu nào cũng có tiếng ngay. Tốn thêm lượt gọi Fish' + (waited ? `. Lần nghe gần nhất đợi ${(waited.ms / 1000).toFixed(1).replace('.', ',')} giây, ${waited.how}${waited.how === 'tạo mới' && waited.fish ? `, ${waited.fish.how}. Fish mất ${(waited.fish.ms / 1000).toFixed(1).replace('.', ',')} giây cho ${waited.fish.n} chữ${waited.fish.q > 300 ? `, xếp hàng ${(waited.fish.q / 1000).toFixed(1).replace('.', ',')} giây` : ''}` : ''}` : ''), cfg.pre, () => { cfg.pre = !cfg.pre; }),
         sw('eye', 'Ẩn chữ ngữ điệu', 'Như [thở dài], [cười nhạt] trong câu thoại', cfg.hide, () => { cfg.hide = !cfg.hide; if (!cfg.hide) showCues(); underline(); }),
+        nav('plus', 'Tải sẵn giọng', '', dlBusy() ? (dl.st === 'scan' ? 'Đang đọc truyện' : `${dl.n} trên ${dl.total}`) : '', () => { stock = null; go('dl'); }),
         nav('mask', 'Diễn cảm', '', cfg.feel ? ACTS[cfg.act] : 'Đang tắt', () => go('act'))),
       sec('Gạch chân câu thoại'), h('div', { class: 'seg' }, ...Object.entries(LINE).map(([k, [n]]) => h('button', { 'aria-pressed': String(lineOf() === k), onclick: () => { cfg.line = k; saveCfg(); hlPaint(hlBase); renderSheet(); } }, n))),
       sec('Thêm nữa'),
@@ -2279,6 +2308,73 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
       h('p', { class: 'note' }, 'Để dùng: thêm nhân vật, chọn nói tiếng Việt, rồi bấm Tìm giọng. Câu thoại được gửi sang VieNeu để tạo tiếng. Nghe lại câu cũ và nghe thử giọng không tốn lượt.'),
       !vkey && sec('Muốn nhiều hơn'), !vkey && h('p', { class: 'dim' }, 'Đăng nhập VieNeu, tạo khóa rồi dán vào đây. Tài khoản mới được dùng thử 7 ngày, sau đó là gói trả phí.'),
       !vkey && h('div', { style: 'margin:10px 0' }, inp), !vkey && vkErr && h('p', { class: 'err', role: 'alert' }, vkErr), !vkey && h('button', { class: 'b w', onclick: () => W.open('https://www.vieneu.io/#/developer?create=test', '_blank', 'noopener') }, 'Mở trang lấy khóa')].filter(Boolean);
+  }
+  /* ---------- Tải sẵn giọng: tạo tiếng cho cả lượt, mười lượt hay cả phiên, giữ trong máy ---------- */
+  let dl = null, stock = null, stockAsk = ''; const dlOwn = new Map(), dlBusy = () => !!dl && (dl.st === 'scan' || dl.st === 'run'), dlShow = () => { if (open && (view === 'dl' || view === 'home')) renderSheet(); };
+  const titleNow = () => { const t = tidy(D.title.replace(/\s*[|–-]\s*Google AI Studio.*$/i, '')); return /^(?:Google AI Studio|Playground)?$/i.test(t) ? '' : t.slice(0, 60); };
+  const blankTurn = t => ((t.querySelector('.turn-content, ms-prompt-chunk, ms-cmark-node') || t).textContent || '').trim().length < 12;
+  // Những đoạn mà lúc bấm nghe tool sẽ xin, để tải trước là dùng được ngay
+  function dlPieces(t) {
+    const ls = linesOf(t), out = []; if (!ls.length) return out;
+    for (const u of cfg.follow ? chainOf(ls, ls.length - 1) : ls.map((_, k) => unitOf(ls, k, k))) { if (!useFish(u.v)) { out.push({ skip: 'may' }); continue; } if (isVN(u.v.id) && !vkey) { out.push({ skip: 'vn' }); continue; } for (const y of u.text ? [u.text] : isVN(u.v.id) ? pieces(actOf(ls[u.i], u.v).rich, true) : headFirst(actOf(ls[u.i], u.v).rich, u.lang)) out.push({ y, lang: u.lang, id: u.v.id, k: keyOf(y, u.lang, u.v.id) }); }
+    return out;
+  }
+  async function download(how) {
+    if (dlBusy()) return; if (running()) return toast('AI đang viết. Đợi viết xong rồi tải.');
+    const me = dl = { st: 'scan', how, n: 0, total: 0, had: 0, may: 0, vn: 0, blank: 0, bad: 0, why: '', seen: 0, of: 0 }, own = cid, stopped = () => dl !== me || me.st === 'stop'; dlShow(); try { navigator.storage?.persist?.()?.catch?.(() => {}); } catch {}
+    const all = turns().filter(t => !isUser(t)), at = linesHere()[0][0]?.turn, ts = how === 'one' ? [at || lastModel()].filter(Boolean) : how === 'ten' ? all.slice(-10) : all, todo = new Map(); me.of = ts.length;
+    let box = ts[0]; while (box && box !== D.documentElement && !(box.scrollHeight > box.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement; const y0 = box ? box.scrollTop : 0; let moved0 = false;
+    // Lượt ở xa thì trang chưa vẽ chữ: cuộn tới cho hiện rồi đọc, xong trả về chỗ cũ
+    for (const t of [...ts].reverse()) {
+      if (stopped()) break; me.seen++; if (me.seen % 5 === 0) dlShow(); if (cid !== own) { me.st = 'stop'; me.why = 'Bạn đã sang phiên chat khác.'; break; }
+      if (blankTurn(t)) { if (!t.getClientRects().length) { me.blank++; continue; } moved0 = true; try { t.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch {} for (let i = 0; i < 16 && blankTurn(t); i++) await nap(150); if (blankTurn(t)) { me.blank++; continue; } await nap(60); }
+      try { for (const p of dlPieces(t)) { if (p.skip) me[p.skip]++; else todo.set(p.k, p); } } catch {}
+      if (me.seen % 8 === 0) await nap(0);
+    }
+    if (moved0 && box) box.scrollTop = y0; if (me.st === 'stop' || dl !== me) { dlShow(); return; }
+    const has = new Set(await idb('readonly', s => s.getAllKeys()) || []), list = [...todo.values()].filter(p => !has.has(p.k)); me.had = todo.size - list.length; me.total = list.length; me.st = 'run'; const name = titleNow(); if (name) { const m = load('ctitle', {}); m[own] = name; for (const k of Object.keys(m).slice(0, -80)) delete m[k]; save('ctitle', m); } dlShow();
+    let i = 0, streak = 0; const T = Date.now(); const work = async () => {
+      while (!stopped() && i < list.length) {
+        const p = list[i++]; let ok = false; dlOwn.set(p.k, own);
+        for (let n = 0; n < 3 && !stopped(); n++) {
+          while (!stopped() && Date.now() < fishRest && !isVN(p.id)) await nap(400); if (stopped()) return;
+          try { await fishClip(p.y, p.lang, p.id); ok = true; break; } catch (e) {
+            if ([401, 402].includes(e.code) || e.code === 429 || e.code === -7) { if (!stopped()) { me.st = 'stop'; me.why = e.code === 429 ? 'Fish báo gọi quá nhiều, hôm nay có thể đã chạm giới hạn. Để lát nữa rồi tải tiếp.' : e.message; } return; }
+            if (e.code === 400 || e.code === 403 || e.code === 404) break; await nap(1500);
+          }
+        }
+        dlOwn.delete(p.k); if (stopped()) return;
+        if (ok) { await nap(120); if (!(await idb('readonly', s => s.getKey ? s.getKey(p.k) : s.get(p.k)))) { me.st = 'stop'; me.why = 'Máy không lưu thêm được, có thể bộ nhớ trình duyệt đã đầy. Xóa bớt kho bên dưới.'; return; } me.n++; streak = 0; } else { me.bad++; if (++streak >= 5) { me.st = 'stop'; me.why = 'Fish lỗi nhiều lần liền. Để lát nữa rồi tải tiếp.'; return; } }
+        me.ms = (Date.now() - T) / Math.max(1, me.n + me.bad); dlShow();
+      }
+    };
+    await Promise.all(Array.from({ length: BACK < 2 ? 1 : 4 }, work)); for (const p of list) dlOwn.delete(p.k); if (dl !== me) return; if (me.st === 'run') { me.st = 'done'; toast(me.total ? `Đã tải xong ${me.n} đoạn giọng.` : 'Không có đoạn nào cần tải thêm.'); } else if (me.why) toast(me.why); stock = null; dlShow();
+  }
+  const DL_KEEP = /^(?:keep\||fxpack\||ufx\|)/;
+  async function countStock() {
+    const d = await db(), by = {}; let n = 0, b = 0; if (d) await new Promise(r => { try { const q = d.transaction('a').objectStore('a').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return r(); if (!DL_KEEP.test(c.key)) { const z = c.value.b?.byteLength || 0, w = c.value.c || ''; (by[w] ||= { n: 0, b: 0 }); by[w].n++; by[w].b += z; n++; b += z; } c.continue(); }; q.onerror = () => r(); } catch { r(); } });
+    stock = { n, b, by }; if (open && view === 'dl') renderSheet();
+  }
+  async function dropStock(w) {
+    const d = await db(); if (d) await new Promise(r => { try { const q = d.transaction('a', 'readwrite').objectStore('a').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return r(); if (!DL_KEEP.test(c.key) && (w === null || (c.value.c || '') === w)) c.delete(); c.continue(); }; q.onerror = () => r(); } catch { r(); } });
+    mem.clear(); stock = null; stockAsk = ''; dl = dlBusy() ? dl : null; countStock();
+  }
+  const mbOf = b => b < 1e5 ? 'dưới 0,1 MB' : (b / 1048576).toFixed(b < 1e7 ? 1 : 0).replace('.', ',') + ' MB';
+  function dlView() {
+    if (!stock) { stock = { n: -1, b: 0, by: {} }; countStock(); } const x = dl, busyNow = dlBusy(), names = load('ctitle', {}), left = x && x.st === 'run' && x.ms && x.n + x.bad > 3 ? Math.ceil((x.total - x.n - x.bad) * x.ms / 60000) : 0;
+    const line = !x ? '' : x.st === 'scan' ? `Đang đọc truyện, ${x.seen} trên ${x.of} lượt` : x.st === 'run' ? `Đã tải ${x.n} trên ${x.total} đoạn` + (left ? `, còn khoảng ${left} phút` : '') : x.st === 'done' ? (x.total ? `Đã tải xong ${x.n} đoạn.` : 'Không có đoạn nào cần tải thêm.') : `Đã dừng sau ${x.n} đoạn. ${x.why}`;
+    const extra = x && !busyNow ? [x.had && `${x.had} đoạn đã có sẵn`, x.bad && `${x.bad} đoạn Fish không tạo được`, x.may && `${x.may} câu dùng giọng của máy, không cần tải`, x.vn && `${x.vn} câu giọng VieNeu bỏ qua để khỏi hết lượt miễn phí`, x.blank && `${x.blank} lượt cũ đang ẩn nên chưa tải. Kéo lên cho hiện chữ rồi tải lại`].filter(Boolean) : [], pct = x?.st === 'run' && x.total ? Math.round((x.n + x.bad) / x.total * 100) : x?.st === 'scan' ? 2 : 0;
+    const who = w => names[w] || (w && chats[w]?.voices?.[0]?.names?.[0] && chats[w].voices[0].names[0] !== ALL ? 'Chat với ' + chats[w].voices[0].names[0] : '') || (w === cid ? 'Phiên đang mở' : w ? 'Phiên chat khác' : 'Đoạn mẫu và phần lưu trước đây'), rows = Object.entries(stock.by).sort((a, b) => (b[0] === cid) - (a[0] === cid) || b[1].b - a[1].b);
+    const del = (w, label) => h('button', { class: 'b s', disabled: busyNow, 'aria-label': (stockAsk === String(w) ? 'Chắc chắn xóa ' : 'Xóa ') + label, onclick: () => { if (stockAsk !== String(w)) { stockAsk = String(w); renderSheet(); } else dropStock(w); } }, stockAsk === String(w) ? 'Chắc chưa?' : 'Xóa');
+    return [head('Tải sẵn giọng', true),
+      !key && !vkey ? h('p', { class: 'dim' }, 'Nối Fish trước đã, rồi tool mới tạo giọng để tải được.') : h('p', { class: 'dim' }, 'Tạo tiếng cho các câu thoại rồi giữ trong máy. Bấm nghe là có ngay, không phải đợi.'),
+      !key && !vkey && h('button', { class: 'b p w', style: 'margin-top:10px', onclick: () => go('fish') }, 'Nối Fish'),
+      x && h('div', { class: 'c', role: 'status' }, h('b', {}, line), busyNow && h('div', { style: 'height:6px;border-radius:9px;background:var(--g-line);margin:12px 0;overflow:hidden' }, h('div', { style: `height:100%;border-radius:9px;background:var(--g-ac);width:${Math.max(3, pct)}%` })), ...extra.map(t => h('p', { class: 'dim', style: 'margin-top:4px' }, t + '.')), busyNow && h('button', { class: 'b w', onclick: () => { x.st = 'stop'; x.why = 'Phần đã tải vẫn được giữ.'; renderSheet(); } }, 'Dừng')),
+      !busyNow && (key || vkey) && sec('Tải'), !busyNow && (key || vkey) && list(nav('play', 'Lượt đang xem', '', '', () => download('one')), nav('flow', '10 lượt gần nhất', '', '', () => download('ten')), nav('book', 'Cả phiên chat', 'Có thể lâu và tốn nhiều lượt Fish', '', () => download('all'))),
+      busyNow ? h('p', { class: 'note' }, 'Cứ đọc truyện bình thường, tool tải ngầm. Giữ trang này mở và sáng màn hình cho tới khi xong.') : h('p', { class: 'note' }, 'Bốn đoạn một lúc, mỗi đoạn mất khoảng mười mấy giây. Đoạn nào đã có thì bỏ qua.'),
+      !busyNow && sec('Kho trong máy'), !busyNow && (stock.n < 0 ? h('p', { class: 'dim' }, 'Đang đếm…') : !stock.n ? h('p', { class: 'dim' }, 'Chưa có đoạn nào.') : h('p', { class: 'dim' }, `${stock.n} đoạn, ${mbOf(stock.b)}. Giữ tối đa 1.500 đoạn, đầy thì bỏ đoạn cũ nhất.`)),
+      !busyNow && stock.n > 0 && list(...rows.slice(0, 30).map(([w, z]) => h('div', { class: 'v' }, h('div', { class: 'i' }, h('b', {}, who(w)), h('span', { class: 'dim' }, `${z.n} đoạn, ${mbOf(z.b)}`)), del(w, who(w))))), !busyNow && stock.n > 0 && rows.length > 1 && h('div', { style: 'margin-top:10px' }, del(null, 'cả kho'), h('span', { class: 'dim' }, '  Xóa cả kho')),
+      h('p', { class: 'note' }, 'Đổi giọng hay chỉnh Diễn cảm thì câu cũ phải tạo lại. Xóa dữ liệu trình duyệt của AI Studio là mất kho.')].filter(Boolean);
   }
   function taleView() {
     const th = !!D.querySelector('.lmp-ttsbtn') || D.documentElement.hasAttribute('data-lmp-tts'), v = phoneVoice('vi');
@@ -2639,7 +2735,7 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
   heed('ggdoc:stop', () => { if (!Q && busy()) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.49.0.1');
+  D.documentElement.setAttribute('data-ggdoc', '2.51.0.1');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); GM_registerMenuCommand('Đưa nút về chỗ cũ', () => { cfg.side = 'right'; cfg.y = .27; save('cfg', cfg); place(); orb.hidden = false; toast('Nút đang ở mép phải màn hình.'); }); } catch {}

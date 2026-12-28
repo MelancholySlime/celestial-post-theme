@@ -2,7 +2,7 @@
 // @name         Tool Chat & Call - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      3.20.0.1
+// @version      3.21.0.1
 // @description  Nhắn tin, gọi điện với char, char cũng tự nhắn cho bạn. Giao diện như ứng dụng nhắn tin, gọi điện và ghi âm nghe được khi có Tool Voice Char. Chạy trên Google AI Studio, không cần API
 // @match        https://aistudio.google.com/*
 // @grant        GM_getValue
@@ -15,11 +15,11 @@
 // @grant        GM_registerMenuCommand
 // ==/UserScript==
 function start() {
-/* Tool Chat & Call v3.20.0.1 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
+/* Tool Chat & Call v3.21.0.1 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
 (() => {
 const main = PRE => {
   if (document.documentElement.hasAttribute('data-ggmsg-app')) return;
-  document.documentElement.setAttribute('data-ggmsg-app', '3.20.0.1');
+  document.documentElement.setAttribute('data-ggmsg-app', '3.21.0.1');
 
   /* ================= Lưu trữ ================= */
   const NS = 'ggmsg:';
@@ -128,7 +128,7 @@ const main = PRE => {
   .meta{font-size:12px;color:var(--mute);padding:4px 6px 0 42px}.meta.me{align-self:flex-end;padding-left:0}.meta button{font-weight:600;color:var(--deep);padding:8px;margin:-8px 0}
   .cap .dots{padding:10px 0!important}.dots{display:flex;gap:4px;padding:14px 15px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--mute);animation:d 1.3s infinite}.dots i:nth-child(2){animation-delay:.16s}.dots i:nth-child(3){animation-delay:.32s}
   @keyframes d{0%,60%,100%{opacity:.25}30%{opacity:.9}}
-  textarea,input[type=text]{font:inherit;color:var(--ink);background:var(--soft);border:0;border-radius:16px;padding:12px 15px;width:100%;display:block;resize:none;font-weight:400}
+  textarea,input[type=text],input:not([type]){font:inherit;color:var(--ink);background:var(--soft);border:0;border-radius:16px;padding:12px 15px;width:100%;display:block;resize:none;font-weight:400}
   .bar{flex:none;display:flex;align-items:flex-end;margin:6px 12px calc(12px + env(safe-area-inset-bottom));padding:4px;border-radius:27px;background:var(--bub);box-shadow:0 1px 2px rgba(20,16,24,.05),0 4px 16px rgba(20,16,24,.07)}
   .bar textarea{background:none;max-height:130px;min-height:46px;outline:0}.bar:focus-within{box-shadow:0 0 0 1.5px var(--c)} ::placeholder{color:var(--mute);opacity:1}
   .go{width:44px;height:44px;margin:1px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;flex:none;transition:background .15s}.go:disabled{background:none;color:var(--mute)}
@@ -256,7 +256,7 @@ const main = PRE => {
   const ISYOU = { zh: /你|您|妳/, ja: /お前|おまえ|君|きみ|あなた|あんた/, ko: /(?:^|[\s,.!?…])(?:너|네|넌|널|당신)(?=[\s가를는도의랑한게만,.!?…]|$)/, en: /\b(?:you|your|yours|you're|you’re)\b/i, fr: /(?<!\p{L})(?:t['’]|(?:tu|toi|te|ton|ta|tes|vous|votre)(?!\p{L}))/iu, ru: /(?<!\p{L})(?:ты|тебя|тебе|тобой|твой|твоя|твоё|твои|вы|вас|вам)(?!\p{L})/iu };
   const MIXED = /他|她|我们|咱|你们|彼|彼女|たち|우리|그녀|\b(?:he|she|him|her|we|us|they)\b/i;
   const pronIn = (x, w) => [...x.matchAll(new RegExp(`(?<!\\p{L})(?<!(?:hai|các|bọn|chúng|người) )(${w})(?!\\p{L})(?! (?:ấy|ta|trai|gái|họ|út|cả|dâu|rể|bé|chồng|vợ|nhân viên)(?!\\p{L}))`, 'giu'))].filter(m => !/^\s*ơi/iu.test(x.slice(m.index + m[0].length)) && !(/,\s*$/.test(x.slice(0, m.index)) && /^[\s.…!?~]*$/.test(x.slice(m.index + m[0].length))));
-  const xhOf = t => { const a = t.xhMy || t.xh, p = t.prof || {}; return a && a.self && a.user ? a : isPron(p.self) && isPron(p.user) ? { self: p.self.trim().toLowerCase(), user: p.user.trim().toLowerCase() } : null; };
+  const xhAuto = t => { const a = t.xh, p = t.prof || {}; return a && a.self && a.user ? a : isPron(p.self) && isPron(p.user) ? { self: p.self.trim().toLowerCase(), user: p.user.trim().toLowerCase() } : null; }, xhPart = t => { const m = t.xhMy || {}, a = xhAuto(t) || {}; return { self: m.self || a.self || '', user: m.user || a.user || '' }; }, xhOf = t => { const w = xhPart(t); return w.self && w.user ? w : null; };
   function fixXh(t, k, x) {
     const w = xhOf(t); if (!w || !x || !ISME[k] || w.self === w.user || !isPron(w.self) || !isPron(w.user)) return x;
     return x.replace(/([^（()）]*)([（(])([^（()）]*)([）)])/g, (all, src, a, vi, b) => {
@@ -456,7 +456,7 @@ Phẳng: "我很想你。" Thật: "[bật hơi cười khẽ qua mũi] 没事�
   async function pack(t) {
     const old = kitOf(t), all = tales(), l = []; let n = 0; for (const e of all.slice().reverse()) { const x = textOf(e).trim(); if (!x) continue; if (l.length && n + x.length > 11000) break; l.unshift(`${isUser(e) ? 'User' : 'Truyện'}: ${x.slice(-6000)}`); n += x.length; if (l.length >= 14) break; }
     let sys = await readSys(); if (!sys) { const f = all.slice(0, 2).map(e => textOf(e).trim()).find(x => x.length > 1500); sys = old.sys || f || ''; }
-    const k = tongue(t), xh = learnXh(k, l.join('\n')); if (xh && !t.xhMy) edit(t.id, x => (x.xh = xh)); const kit = { sys: sys.slice(0, 80000), tail: l.join('\n\n') || old.tail || '', at: Date.now() }; save('kit|' + t.id, kit); edit(t.id, x => { delete x.rel; delete x.prep; }); return kit;
+    const k = tongue(t), xh = learnXh(k, l.join('\n')); if (xh) edit(t.id, x => (x.xh = xh)); const kit = { sys: sys.slice(0, 80000), tail: l.join('\n\n') || old.tail || '', at: Date.now() }; save('kit|' + t.id, kit); edit(t.id, x => { delete x.rel; delete x.prep; }); return kit;
   }
   async function toBlank(id, dialIt, sure) {
     const t = byId(id); if (!t) return; if (!(t.memo || t.prof)) return toast(`Nhắn với ${t.name} ít nhất một tin trong chat này trước, để tool ghi hồ sơ`); if (getJob()) return toast('Đợi char trả lời xong đã nhé');
@@ -527,10 +527,10 @@ Phẳng: "我很想你。" Thật: "[bật hơi cười khẽ qua mũi] 没事�
 - ${t.name} biết chuyện này chưa? Không hỏi điều đã biết, không nói trái điều đã nhắn hay đã xảy ra, không lặp ý cũ.
 - Giờ giấc có khớp now_local không? Tin có một ý rõ ràng, không nói chung chung kiểu ăn cơm chưa nếu chuyện đang căng.`;
   const TALKY = 'Viết như người thật đang bấm điện thoại: phản ứng vào đúng chữ user vừa gõ, có lý do hay chi tiết cụ thể của cảnh này, không ra câu mệnh lệnh cụt trống không hai lượt liền. Cộc thì vẫn phải có ý. Ví dụ user nhắn "Chị không mở": nhạt là "Đừng ép em.", thật là "Ngoài này lạnh lắm." rồi "Em đứng đây tới khi nào chị mở thì thôi."';
-  const XHLINE = t => { const w = xhOf(t); return w ? `XƯNG HÔ, KHÔNG ĐƯỢC SAI: trong lời tiếng Việt và mọi bản dịch, ${t.name} tự xưng "${w.self}", gọi user là "${w.user}". Đọc kỹ ai là người làm, ai là người nhận rồi mới dịch.` : `Xưng hô trong bản dịch giữ đúng như thoại trong truyện, không đảo ngôi ai với ai.`; };
+  const XHLINE = t => { const w = xhOf(t); return w ? `XƯNG HÔ, KHÔNG ĐƯỢC SAI: trong lời tiếng Việt và mọi bản dịch, ${t.name} tự xưng "${w.self}", gọi user là "${w.user}". Đọc kỹ ai là người làm, ai là người nhận rồi mới dịch.` : xhPart(t).self || xhPart(t).user ? `XƯNG HÔ, KHÔNG ĐƯỢC SAI: trong lời tiếng Việt và mọi bản dịch, ${xhPart(t).self ? `${t.name} tự xưng "${xhPart(t).self}"` : `${t.name} gọi user là "${xhPart(t).user}"`}. Phần còn lại giữ đúng như thoại trong truyện.` : `Xưng hô trong bản dịch giữ đúng như thoại trong truyện, không đảo ngôi ai với ai.`; };
   const askXh = t => !xhOf(t) && !t.xhAsk;
   const JXH = t => (askXh(t) ? '"xung_ho": { "self": "", "user": "" }, ' : ''), XHASK = t => (askXh(t) ? `\nxung_ho: từ tiếng Việt dùng trong thoại hoặc bản dịch thoại của truyện, self là ${t.name} tự xưng, user là ${t.name} gọi user, mỗi ô đúng một từ như anh, em, chị, tôi, cậu.` : '');
-  function takeXh(id, o) { const x = o && o.xung_ho, t = byId(id); if (!x || !t || t.xhMy) return; const a = str(x.self, 20).trim().toLowerCase(), b = str(x.user, 20).trim().toLowerCase(); edit(id, y => { y.xhAsk = true; if (isPron(a) && isPron(b) && a !== b && !y.xh) y.xh = { self: a, user: b }; }); }
+  function takeXh(id, o) { const x = o && o.xung_ho, t = byId(id); if (!x || !t || xhOf(t)) return; const a = str(x.self, 20).trim().toLowerCase(), b = str(x.user, 20).trim().toLowerCase(); edit(id, y => { y.xhAsk = true; if (isPron(a) && isPron(b) && a !== b && !y.xh) y.xh = { self: a, user: b }; }); }
   const recent = t => { if (relay(t)) return ''; const l = t.msgs.filter(m => m.shown && m.used && m.from !== 'sys' && m.k !== 'react' && m.k !== 'ring').slice(-10); return l.length ? `Các tin gần nhất, để nối đúng chuyện:\n${talk(t, l)}` : ''; };
   const tailOut = (t, all) => { const x = storyTail(t), k = bare(x).slice(-80); if (!x || (!all && tailAt[t.id] === k)) return ''; tailAt[t.id] = k; return `Cảnh gần nhất trong truyện:\n…${x}`; };
   /* Char chủ động gọi: lâu chưa gọi thì nhắc AI là được phép */
@@ -602,13 +602,17 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
   const picOf = t => t.pic || themePic(t);
   const av = (t, c = '', p = picOf(t)) => (p ? h('img', { class: 'av ' + c, src: p, alt: '' }) : sty(h('span', { class: 'av ' + c, 'aria-hidden': 'true' }, [...(t.name || '?')][0].toUpperCase()), '--a', t.color));
   const sty = (e, k, v) => { e.style.setProperty(k, v); return e; };
-  const go = (v, id = tid) => { if (v === 'chat' && id !== tid) moreOf = ''; view = v; tid = id; if (v === 'chat') setTimeout(() => { const t = byId(tid); if (t && isOpen() && view === 'chat') preHello(t); }, 1200); ask = ''; sel = ''; quote = null; confirmDel = false; warn = ''; handBad = ''; render(true); };
+  /* Safari trên iPhone: chạm nút khác thì ô đang gõ vẫn giữ con trỏ, trang vẽ lại là mất chữ vừa gõ. Chốt trước đã. */
+  const commit = () => { const e = app.getRootNode().activeElement; if (e && /^(?:INPUT|TEXTAREA)$/.test(e.tagName) && /^(?:info|prof|shared)$/.test(app.dataset.v || '') && app.contains(e)) e.blur(); };
+  app.addEventListener('pointerdown', e => { const x = app.getRootNode().activeElement; if (x && x !== e.target && !e.target.closest?.('input,textarea,label')) commit(); }, true);
+  let keepT = 0; app.addEventListener('input', e => { const x = e.target; if (!x.hasAttribute || !x.hasAttribute('data-keep')) return; clearTimeout(keepT); keepT = setTimeout(() => { if (x.isConnected) x.dispatchEvent(new Event('change')); }, 500); });
+  const go = (v, id = tid) => { commit(); if (v === 'chat' && id !== tid) moreOf = ''; view = v; tid = id; if (v === 'chat') setTimeout(() => { const t = byId(tid); if (t && isOpen() && view === 'chat') preHello(t); }, 1200); ask = ''; sel = ''; quote = null; confirmDel = false; warn = ''; handBad = ''; render(true); };
   const open = on => { if (on && !isOpen()) keepView(); const shut = !on && isOpen(); app.classList.toggle('open', on); rest(); if (shut) backView(); fab.hidden = on; if (on) { push.hidden = true; float(); fit(); render(true); } drawPill(); };
   const ib = (n, label, f) => h('button', { class: 'ib', 'aria-label': label, title: label, onclick: f }, ico(n));
   const chips = (list, on, f) => h('div', { class: 'chips' }, list.map(([n, v, x]) => h('button', { class: 'chip', 'aria-pressed': String(v === on), onclick: () => f(v) }, x ? `${n} ${x}` : n)));
 
   function render(jump) {
-    if (!isOpen()) return;
+    if (!isOpen()) return; commit();
     const t = tid && byId(tid); if (/^(chat|info|hand|prof)$/.test(view) && !t) view = 'list';
     host.style.setProperty('--c', (view === 'make' && draft.color) || (t && /^(chat|info|hand|prof)$/.test(view) && t.color) || (host.hasAttribute('data-lm') ? SKY : COLORS[0]));
     const ob = app.dataset.v === view && jump === 'keep' && app.querySelector('.body'), oy = ob ? ob.scrollTop : 0;
@@ -996,7 +1000,7 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
         t.pic ? h('button', { class: 'btn', style: 'justify-self:center;margin-top:-8px', onclick: () => { edit(t.id, x => (x.pic = '')); render('keep'); } }, themePic(t) ? 'Dùng ảnh của theme' : 'Bỏ ảnh này') : themePic(t) && h('p', { class: 'hint', style: 'text-align:center;margin-top:-10px' }, 'Ảnh lấy từ theme. Chạm vào ảnh để đổi.'),
         h('div', { class: 'lb' }, 'Màu', h('div', { class: 'sws' }, swatches(t.color, c => { edit(t.id, x => (x.color = c)); render('keep'); }))),
         slowNote() && h('p', { class: 'hint' }, slowNote()),
-        h('div', { class: 'card' }, item('Gửi luôn, không cần bấm Run', () => { save('auto', !load('auto', true)); render('keep'); }, load('auto', true) ? 'Đang bật' : 'Đang tắt'), item('Model khi nhắn và gọi', () => { const k = Object.keys(SPEED); save('speed', k[(k.indexOf(speed()) + 1) % k.length]); swapBad = 0; render('keep'); }, SPEED[speed()]), item('Xưng hô', () => { winDraft = null; go('prof'); }, (w => (w ? `${w.self} / ${w.user}` : 'Theo truyện'))(xhOf(t))), item('Tính cách khi nhắn tin', () => { winDraft = null; go('prof'); }), path() !== '/prompts/new_chat' && item('Nhắn ở chat trống cho nhanh', () => { view = 'chat'; toBlank(t.id); }, heavy() ? `Chat này ${heavy()}` : ''), t.path !== path() && realPath(t.path) && item('Về chat truyện', () => { location.href = 'https://aistudio.google.com' + acc() + t.path; }), item('Đưa tin nhắn vào truyện', () => toStory(t)), item('Thêm tin viết sẵn', () => go('hand')), item('Tiếng khi nhắn và gọi', () => { const k = ['', ...Object.keys(TONGUE)], v = k[(k.indexOf(t.lang || '') + 1) % k.length]; edit(t.id, x => { x.lang = v; if (!v) { x.langAI = ''; x.langChk = false; } }); render('keep'); }, t.lang ? TONGUE[t.lang][0] : `Tự động${tongue(t) ? ', ' + TONGUE[tongue(t)][0].toLowerCase() : ''}`), item(`${t.name} tự gọi cho mình`, () => { const k = Object.keys(RINGS); edit(t.id, x => (x.ringMy = k[(k.indexOf(t.ringMy || '') + 1) % k.length])); render('keep'); }, RINGS[t.ringMy || '']), item(`Nhờ ${t.name} gọi cho mình ngay`, () => { go('chat'); hello(t.id, true); }), item('Chọn giọng', () => pickVoice(t)), item('Soạn sẵn cho cuộc gọi', () => { save('prep', !load('prep', true)); render('keep'); }, load('prep', true) ? 'Đang bật' : 'Đang tắt'), item('Đáp ngay trong lúc nghĩ khi gọi', () => { save('hum', !load('hum', true)); render('keep'); }, load('hum', true) ? 'Đang bật' : 'Đang tắt'), item('Chuông và rung khi có cuộc gọi', () => { save('bell', !load('bell', true)); render('keep'); }, load('bell', true) ? 'Đang bật' : 'Đang tắt'),
+        h('div', { class: 'card' }, item('Gửi luôn, không cần bấm Run', () => { save('auto', !load('auto', true)); render('keep'); }, load('auto', true) ? 'Đang bật' : 'Đang tắt'), item('Model khi nhắn và gọi', () => { const k = Object.keys(SPEED); save('speed', k[(k.indexOf(speed()) + 1) % k.length]); swapBad = 0; render('keep'); }, SPEED[speed()]), item('Xưng hô', () => { winDraft = null; go('prof'); }, (w => (w.self || w.user ? `${w.self || '…'} / ${w.user || '…'}` : 'Theo truyện'))(xhPart(t))), item('Tính cách khi nhắn tin', () => { winDraft = null; go('prof'); }), path() !== '/prompts/new_chat' && item('Nhắn ở chat trống cho nhanh', () => { view = 'chat'; toBlank(t.id); }, heavy() ? `Chat này ${heavy()}` : ''), t.path !== path() && realPath(t.path) && item('Về chat truyện', () => { location.href = 'https://aistudio.google.com' + acc() + t.path; }), item('Đưa tin nhắn vào truyện', () => toStory(t)), item('Thêm tin viết sẵn', () => go('hand')), item('Tiếng khi nhắn và gọi', () => { const k = ['', ...Object.keys(TONGUE)], v = k[(k.indexOf(t.lang || '') + 1) % k.length]; edit(t.id, x => { x.lang = v; if (!v) { x.langAI = ''; x.langChk = false; } }); render('keep'); }, t.lang ? TONGUE[t.lang][0] : `Tự động${tongue(t) ? ', ' + TONGUE[tongue(t)][0].toLowerCase() : ''}`), item(`${t.name} tự gọi cho mình`, () => { const k = Object.keys(RINGS); edit(t.id, x => (x.ringMy = k[(k.indexOf(t.ringMy || '') + 1) % k.length])); render('keep'); }, RINGS[t.ringMy || '']), item(`Nhờ ${t.name} gọi cho mình ngay`, () => { go('chat'); hello(t.id, true); }), item('Chọn giọng', () => pickVoice(t)), item('Soạn sẵn cho cuộc gọi', () => { save('prep', !load('prep', true)); render('keep'); }, load('prep', true) ? 'Đang bật' : 'Đang tắt'), item('Đáp ngay trong lúc nghĩ khi gọi', () => { save('hum', !load('hum', true)); render('keep'); }, load('hum', true) ? 'Đang bật' : 'Đang tắt'), item('Chuông và rung khi có cuộc gọi', () => { save('bell', !load('bell', true)); render('keep'); }, load('bell', true) ? 'Đang bật' : 'Đang tắt'),
           t.path !== path() && item('Gắn với cuộc chat đang mở', () => { edit(t.id, x => (x.path = path())); toast('Đã gắn'); render('keep'); }),
           fastOn()?.from && item('Trả lại model của truyện', () => { goBack(); open(false); }, fastOn().from), item('Đoạn nhắn riêng trong AI Studio', () => { document.documentElement.toggleAttribute('data-ggmsg-show'); render('keep'); }, show ? 'Đang hiện' : 'Đang che'),
           wait > 0 && item('Bỏ các tin chưa tới giờ', () => { edit(t.id, x => (x.msgs = x.msgs.filter(m => m.shown))); render('keep'); }, `${wait} tin`),
@@ -1009,16 +1013,16 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
     return [h('header', { class: 'top' }, ib('back', 'Quay lại', () => go('info')), h('div', { class: 'who' }, h('b', {}, 'Tính cách khi nhắn tin'))),
       h('div', { class: 'body' }, h('div', { class: 'form' },
         h('p', { class: 'hint' }, t.prof ? `${t.name} tự rút những điều này từ prompt. Chỗ nào chưa giống thì bạn sửa.` : `Ở lần nhắn tới, ${t.name} sẽ tự rút những điều này từ prompt. Sửa ở đây thì tool dùng bản của bạn.`),
-        ...[['self', `${t.name} tự xưng`, 'anh'], ['user', `${t.name} gọi bạn là`, 'em']].map(([k, l, p]) => h('label', {}, l, h('input', { value: (xhOf(t) || {})[k] || '', placeholder: 'Ví dụ: ' + p, onchange: e => { const v = e.target.value.trim().toLowerCase().slice(0, 20); edit(t.id, x => { x.xhMy = { ...(xhOf(x) || {}), [k]: v }; if (!x.xhMy.self && !x.xhMy.user) delete x.xhMy; }); } }))),
-        h('label', {}, 'Cách nhắn tin', h('textarea', { rows: 4, value: t.style || '', placeholder: 'Ví dụ: nhắn cộc, không emoji, hay seen lâu', onchange: e => edit(t.id, x => (x.style = e.target.value.trim().slice(0, 600))) })),
+        ...[['self', `${t.name} tự xưng`, 'anh'], ['user', `${t.name} gọi bạn là`, 'em']].map(([k, l, p]) => h('label', {}, l, h('input', { type: 'text', 'data-keep': '', autocapitalize: 'none', autocomplete: 'off', value: (t.xhMy || {})[k] || '', placeholder: (xhAuto(t) || {})[k] ? 'Theo truyện: ' + xhAuto(t)[k] : 'Ví dụ: ' + p, onchange: e => { const v = e.target.value.trim().toLowerCase().slice(0, 20); edit(t.id, x => { x.xhMy = { ...(x.xhMy || {}), [k]: v }; if (!x.xhMy.self && !x.xhMy.user) delete x.xhMy; }); } }))),
+        h('label', {}, 'Cách nhắn tin', h('textarea', { 'data-keep': '', rows: 4, value: t.style || '', placeholder: 'Ví dụ: nhắn cộc, không emoji, hay seen lâu', onchange: e => edit(t.id, x => (x.style = e.target.value.trim().slice(0, 600))) })),
         pick('Tự nhắn khi bạn im lặng', 'proactive', [['Không', 'none'], ['Ít', 'low'], ['Vừa', 'medium'], ['Nhiều', 'high']]), pick('Emoji', 'emoji', [['Không', 'none'], ['Ít', 'low'], ['Vừa', 'medium'], ['Nhiều', 'high']]),
         pick('Kaomoji', 'kaomoji', [['Không', false], ['Có', true]]), pick('Tin thoại', 'voice', [['Không', 'never'], ['Hiếm', 'rare'], ['Đôi khi', 'sometimes'], ['Hay gửi', 'often']]), pick('Gọi điện', 'call', [['Không', 'never'], ['Khi gấp', 'urgent_only'], ['Hay trêu', 'playful']]),
         ...[['Nhịp nói khi gọi', 'pace', ['Chậm', 'Vừa', 'Nhanh']], ['Độ cao giọng', 'pitch', ['Hơi thấp', 'Vừa', 'Hơi cao']], ['Độ to', 'volume', ['Nhỏ nhẹ', 'Vừa', 'To']], ['Khi gọi thì', 'talk', ['Ít nói', 'Vừa', 'Nói liên tục']]].map(([n, k, l]) => h('div', { class: 'lb' }, n, chips([[`Theo prompt${t.way?.[k] ? ', ' + l[WAY[k].indexOf(t.way[k])].toLowerCase() : ''}`, ''], ...l.map((x, i) => [x, WAY[k][i]])], (t.wayMy || {})[k] || '', v => { edit(t.id, x => (x.wayMy = { ...(x.wayMy || {}), [k]: v })); render('keep'); }))),
         h('div', { class: 'lb' }, 'Tin chưa đọc tối đa', chips([['3', 3], ['5', 5], ['Không giới hạn', 0]], t.cap === undefined ? 3 : t.cap, v => { edit(t.id, x => (x.cap = v)); render('keep'); })),
-        h('label', {}, 'Từ không bao giờ dùng', h('input', { type: 'text', value: p.forbidden.join(', '), placeholder: 'Cách nhau bằng dấu phẩy', onchange: e => setProf(t.id, 'forbidden', e.target.value.split(',').map(y => y.trim()).filter(Boolean).slice(0, 30)) })),
+        h('label', {}, 'Từ không bao giờ dùng', h('input', { type: 'text', 'data-keep': '', value: p.forbidden.join(', '), placeholder: 'Cách nhau bằng dấu phẩy', onchange: e => setProf(t.id, 'forbidden', e.target.value.split(',').map(y => y.trim()).filter(Boolean).slice(0, 30)) })),
         h('label', {}, 'Giờ bận', h('textarea', { rows: 4, value: winDraft === null ? winText(p.windows) : winDraft, placeholder: 'T2-T6 09:00-18:00 bận việc\nHằng ngày 23:30-06:30 ngủ', oninput: e => (winDraft = e.target.value) }), h('span', { class: 'hint' }, 'Mỗi dòng một khung. Trong giờ này char không nhắn, bạn nhắn thì char trả lời khi rảnh.')),
         warn && h('p', { class: 'err', role: 'alert' }, warn))),
-      h('div', { class: 'foot' }, h('button', { class: 'btn p w', onclick: () => { const r = parseWin(winDraft === null ? winText(p.windows) : winDraft); warn = r.bad.length ? `Dòng ${r.bad.join(', ')} chưa đúng mẫu` : ''; if (warn) return render('keep'); winDraft = null; set('windows', r.out); toast('Đã lưu giờ bận'); } }, 'Lưu giờ bận'))];
+      h('div', { class: 'foot' }, h('button', { class: 'btn p w', onclick: () => { const r = parseWin(winDraft === null ? winText(p.windows) : winDraft); warn = r.bad.length ? `Dòng ${r.bad.join(', ')} chưa đúng mẫu` : ''; if (warn) return render('keep'); winDraft = null; commit(); setProf(t.id, 'windows', r.out); toast('Đã lưu'); go('info'); } }, 'Lưu'))];
   }
   function vShared() {
     return [h('header', { class: 'top' }, ib('back', 'Quay lại', () => go('cast', null)), h('div', { class: 'who' }, h('b', {}, 'Chuyện ai cũng biết'))),
