@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.64.2.1
+// @version      2.65.0.1
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, ElevenLabs, MiMo, Inworld, Cartesia, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -1175,7 +1175,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     if (typeof GM_xmlhttpRequest === 'function' && ctl && Date.now() > altNo && (ctl.alt || altWins > 1)) return direct().then(b => { altWins++; return b; }, e => { if (ctl.off || e instanceof FishErr) throw e; if (e?.name !== 'AbortError') { altNo = Date.now() + 864e5; save('noalt', altNo); } altWins = 0; return byApp(); });
     return byApp();
     function byApp() {
-    if (typeof GM_xmlhttpRequest === 'function') return new Promise((res, rej) => { const h = GM_xmlhttpRequest({ method: 'POST', url, headers, data: body, responseType: 'arraybuffer', timeout: most, onabort: () => rej(new FishErr(-8, 'Đã bỏ lượt này.')), anonymous: true, onload: r => { altWins = 0; try { res(done(r.status, r.response, r.responseHeaders)); } catch (e) { rej(e); } }, onerror: () => rej(new FishErr(0, FISH_MSG[0])), ontimeout: () => rej(new FishErr(0, 'Fish trả lời quá lâu.')) }); if (ctl) ctl.kill = () => { try { h?.abort?.(); } catch {} rej(new FishErr(-8, 'Đã bỏ lượt này.')); }; });
+    if (typeof GM_xmlhttpRequest === 'function') return new Promise((res, rej) => { const h = GM_xmlhttpRequest({ method: 'POST', url, headers, data: body, responseType: 'arraybuffer', timeout: most, onabort: () => rej(new FishErr(-8, 'Đã bỏ lượt này.')), anonymous: true, onload: r => { altWins = 0; toBuf(r.response).then(b => done(r.status, b, hdOf(r.responseHeaders))).then(res, rej); }, onerror: () => rej(new FishErr(0, FISH_MSG[0])), ontimeout: () => rej(new FishErr(0, 'Fish trả lời quá lâu.')) }); if (ctl) ctl.kill = () => { try { h?.abort?.(); } catch {} rej(new FishErr(-8, 'Đã bỏ lượt này.')); }; });
     const ac0 = new AbortController(); if (ctl) ctl.kill = () => ac0.abort(); setTimeout(() => ac0.abort(), most);
     return fetch(url, { method: 'POST', headers, body, credentials: 'omit', signal: ac0.signal }).then(async r => done(r.status, await r.arrayBuffer(), r.headers.get('x-fish-error-code')), () => { throw new FishErr(0, FISH_MSG[0]); });
     }
@@ -1190,6 +1190,13 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   const vnDay = () => new Date(Date.now() + 252e5).toISOString().slice(0, 10);
   const vnLeft = () => { const q = load('vq', {}); return q.day === vnDay() ? { c: q.c, r: q.r, block: q.block || 0 } : { c: 3000, r: 20, block: q.block || 0 }; };
   const vnSave = (c, r, block) => { const o = vnLeft(); save('vq', { day: vnDay(), c: c ?? o.c, r: r ?? o.r, block: block ?? o.block }); if (open && view === 'vn') renderSheet(); };
+  let vnSeen = 0, vnAsk = null;
+  function vnSync(max = 6e5) {
+    if (vkey && !vkOut()) return Promise.resolve(); if (vnAsk) return vnAsk; if (Date.now() - vnSeen < max) return Promise.resolve();
+    return vnAsk = within(get('https://api.vieneu.io/api/v1/free', {}, 'json'), 6000).then(x => { if (!x?.remaining) return; vnSeen = Date.now(); const end = Date.parse(x.reset_at) || 0; vnSave(+x.remaining.characters || 0, +x.remaining.requests || 0, x.sign_in_required ? end || Date.now() + 864e5 : 0); if (x.available === false) { vnRest = Date.now() + 18e5; vnWhy = 'VieNeu đang tắt phần miễn phí'; } }).catch(() => {}).finally(() => { vnAsk = null; });
+  }
+  // Khóa riêng hết lượt hôm nay thì tạm dùng phần miễn phí không khóa, tới giờ lại dùng khóa
+  const vkOut = () => Date.now() < load('vkout', 0);
   // VieNeu chỉ hiểu vài tiếng động như cười, thở dài. Chỉ dẫn khác thì bỏ, chỉ đổi nhanh chậm
   function vnBody(text, sp = 1) {
     text = sayVi(text); const cue = (text.match(/\[([^\]]+)\]/g) || []).join(' '), speed = Math.round(Math.min(1.35, Math.max(.7, (cue ? phoneFeel(cue)[0] : 1) * sp)) * 100) / 100; let last = '';
@@ -1201,16 +1208,18 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     if (lang !== 'vi' && lang !== 'en') return Promise.reject(new FishErr(-6, 'VieNeu chỉ đọc được tiếng Việt và tiếng Anh.'));
     const k = keyOf(text, lang, id, sp); return getClip(k).then(hit => {
       if (hit) return hit; if (jobs.has(k)) return jobs.get(k); if (vnRest - Date.now() > 12000) throw new FishErr(-6, vnSay() + '.');
-      const { input, speed } = vnBody(text, sp), mine = vkey, n = [...input].length, q = vnLeft();
-      if (!mine && Date.now() < q.block) throw new FishErr(-7, 'VieNeu tạm ngưng lượt miễn phí của mạng này.'); if (!mine && (q.r <= 1 || q.c < n)) throw new FishErr(-7, VN_OUT + '.');
+      const { input, speed } = vnBody(text, sp), mine = vkOut() ? '' : vkey, n = [...input].length; let q = vnLeft();
+      const go = () => { if (!mine && Date.now() < q.block) throw new FishErr(-7, 'VieNeu tạm ngưng lượt miễn phí của mạng này.'); if (!mine && (q.r <= 1 || q.c < n)) throw new FishErr(-7, VN_OUT + '.'); };
       const once = () => new Promise((res, rej) => {
         const done = (st, buf, hd) => {
           const num = x => { const m = (hd || '').match(new RegExp('x-free-' + x + '-remaining:\\s*(\\d+)', 'i')); return m ? +m[1] : null; };
           if (st >= 200 && st < 300 && buf?.byteLength > 200) { if (!mine) { const now = vnLeft(); vnSave(num('characters') ?? now.c - n, num('requests') ?? now.r - 1); } const b = new Uint8Array(buf).slice().buffer; putClip(k, b); return res(b); }
-          let code = ''; try { const e = JSON.parse(new TextDecoder().decode(buf)); code = String(e.error?.code || e.code || ''); } catch {}
+          let code = '', until = 0; try { const e = JSON.parse(new TextDecoder().decode(buf)); code = String(e.error?.code || e.code || ''); until = Date.parse(e.error?.reset_at || e.reset_at || e.error?.resetAt || e.resetAt || '') || 0; } catch {}
+          if (st >= 200 && st < 300) { vnRest = Date.now() + 12e4; vnWhy = 'VieNeu đã trả lời nhưng app chạy tool không đưa được tiếng về'; return rej(new FishErr(-6, vnSay() + '.')); }
           if (/voice_not_found/.test(code) || st === 404) return rej(new FishErr(404, 'VieNeu không còn giọng này. Chọn giọng khác nhé.'));
           if (!mine && /free_quota_(?:exhausted|insufficient)/.test(code)) { if (/exhausted/.test(code)) vnSave(0, 0); return rej(new FishErr(-7, VN_OUT + '.')); }
-          if (!mine && st === 403) { vnSave(0, 0, Date.now() + 864e5); return rej(new FishErr(-7, 'VieNeu tạm ngưng lượt miễn phí của mạng này.')); }
+          if (mine && /TRIAL_API_DAILY_LIMIT|GRANT_/i.test(code)) { const day = /DAILY/i.test(code) ? new Date(new Date(Date.now() + 252e5).setUTCHours(24, 0, 0, 0) - 252e5).getTime() : Date.now() + 6 * 36e5; save('vkout', day); if (open && view === 'vn') renderSheet(); return rej(Object.assign(new FishErr(-7, 'Khóa VieNeu hết lượt hôm nay.'), { swap: 1 })); }
+          if (!mine && st === 403) { vnSave(0, 0, until || Date.now() + 864e5); return rej(new FishErr(-7, 'VieNeu tạm ngưng lượt miễn phí của mạng này.')); }
           const after = +((hd || '').match(/retry-after:\s*(\d+)/i) || [])[1] || 0, rest = (sec, m) => { vnRest = Date.now() + sec * 1000; vnWhy = m; };
           if (/shared/.test(code)) rest(after || 1800, 'VieNeu hết lượt miễn phí dùng chung');
           else if (/unavailable/.test(code)) rest(after || 1800, 'VieNeu đang tắt phần miễn phí');
@@ -1221,18 +1230,19 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
           rej(new FishErr(-6, vnSay() + '.'));
         }, lost = () => { const e = new FishErr(-6, VN_MSG[0]); e.again = 1.5; rej(e); };
         const url = 'https://api.vieneu.io/api/v1' + (mine ? '' : '/free') + '/audio/speech', headers = { 'Content-Type': 'application/json', ...(mine ? { Authorization: 'Bearer ' + mine } : {}) }, data = JSON.stringify({ model: 'vieneu-v4', input, voice: id.slice(3), response_format: 'mp3', speed });
-        if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'POST', url, headers, data, responseType: 'arraybuffer', timeout: 60000, anonymous: true, onload: x => done(x.status, x.response, x.responseHeaders), onerror: lost, ontimeout: lost });
+        if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'POST', url, headers, data, responseType: 'arraybuffer', timeout: 60000, anonymous: true, onload: x => toBuf(x.response).then(b => done(x.status, b, hdOf(x.responseHeaders))).catch(lost), onerror: lost, ontimeout: lost });
         else fetch(url, { method: 'POST', headers, body: data, credentials: 'omit' }).then(async x => done(x.status, await x.arrayBuffer(), ''), lost);
       });
       // VieNeu bận hay rớt mạng thì tự thử lại hai lần rồi mới chịu thua
       const p = vnTurn(async () => {
+        if (!mine) { if (Date.now() < q.block || q.r <= 1 || q.c < n) { await vnSync(6e4); q = vnLeft(); } else vnSync(18e5); go(); }
         for (let i = 0; ; i++) {
           const w = vnRest - Date.now(); if (w > 12000) throw new FishErr(-6, vnSay() + '.'); if (w > 0) await nap(w);
           const l = vnLeft(); if (!mine && (l.r <= 1 || l.c < n)) throw new FishErr(-7, VN_OUT + '.');
           try { return await once(); } catch (e) { if (!e.again || i > 1) { if (e.again) { vnRest = Date.now() + 20000; vnWhy = 'VieNeu đang quá đông'; } throw e; } extraAt = Date.now(); await nap(e.again * 1000); }
         }
       }).finally(() => jobs.delete(k));
-      jobs.set(k, p); return p;
+      const p2 = p.catch(e => { if (e.swap) return vnClip(text, lang, id, sp); throw e; }); p2.catch(() => {}); jobs.set(k, p2); return p2;
     });
   }
   // Đoạn mẫu có sẵn trên trang giọng của VieNeu: nghe thử không tốn lượt
@@ -1244,7 +1254,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   const flat = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
   async function vnVoices() {
     if (!vnAll) { let x; try { x = await get('https://api.vieneu.io/api/v1/voices?engine=v4', {}, 'json'); } catch (e) { throw new Error(!e || !e.code ? 'Safari chưa cho app script gọi tới VieNeu, hoặc mạng đang lỗi. Cho phép app trên Tất cả trang web, tải lại trang rồi thử lại. Trong lúc chờ, dùng giọng Việt ở thẻ Fish.' : 'VieNeu trả về lỗi ' + e.code + '. Đợi một lát rồi thử lại.'); }
-      vnAll = (x.voices || []).filter(v => /^[a-z0-9-]{2,60}$/i.test(v.id)).map(v => { const d = tidy(v.description || '').split(' · ').slice(2).join(', '), rg = { north: 'Miền Bắc', central: 'Miền Trung', south: 'Miền Nam' }[v.region] || ''; return { id: 'vn:' + v.id.toLowerCase(), name: cleanName(v.name) || v.id, g: v.gender === 'female' ? 'f' : v.gender === 'male' ? 'm' : '', r: v.region || '', desc: [rg, d].filter(Boolean).join('. ') }; }); }
+      vnAll = (x.voices || []).filter(v => /^[a-z0-9-]{2,60}$/i.test(v.id)).map(v => { const raw = tidy(v.description || ''), rr = v.region || (/huế/i.test(raw) ? 'central' : ''), bits = raw.split(/\s*·\s*|\s*,\s*|\s+-\s+/).filter(x => x && !/^(?:giọng )?(?:nam|nữ|bắc|trung|miền (?:bắc|trung|nam))$/i.test(x)).join(', '), d = bits && bits[0].toUpperCase() + bits.slice(1), rg = { north: 'Miền Bắc', central: 'Miền Trung', south: 'Miền Nam' }[rr] || '', sex = /^(?:giọng )?nữ(?!\p{L})/iu.test(raw) ? 'f' : /^(?:giọng )?nam(?!\p{L})/iu.test(raw) ? 'm' : v.gender === 'female' ? 'f' : v.gender === 'male' ? 'm' : ''; return { id: 'vn:' + v.id.toLowerCase(), name: cleanName(v.name) || v.id, g: sex, r: rr, desc: [d.startsWith(rg) ? '' : rg, d].filter(Boolean).join('. ') }; }); }
     return vnAll;
   }
   const keyOf = (text, lang, id, sp = 1) => (isXS(id) ? [xKey(text, lang, id, sp)] : isCT(id) ? [ctKey(text, lang, id, sp)] : isVN(id) ? ['v1', id, ...Object.values(vnBody(text, sp))] : ['2', cfg.model, id, lang === 'vi' ? 'vi-' + (cfg.viCue || 'vi') : lang, stage(text, lang), ...(sp !== 1 ? [sp] : [])]).join('|');
@@ -1321,9 +1331,10 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   const within = (p, ms, m) => new Promise((res, rej) => { const t = setTimeout(() => rej(new FishErr(0, m || 'Fish trả lời quá lâu.')), ms); Promise.resolve(p).then(x => { clearTimeout(t); res(x); }, e => { clearTimeout(t); rej(e); }); });
   // Mỗi app chạy tool trả tệp tiếng về một kiểu khác nhau, gom hết về một dạng
   async function toBuf(x) {
-    if (typeof x === 'string') { const d = /^data:[^,]*;base64,/.exec(x), t = d ? atob(x.slice(d[0].length)) : x; return Uint8Array.from(t, c => c.charCodeAt(0) & 255).buffer; }
-    if (x && typeof x.arrayBuffer === 'function') return x.arrayBuffer(); return x ? new Uint8Array(x.buffer || x, x.byteOffset || 0, x.byteLength).slice().buffer : new ArrayBuffer(0);
+    if (typeof x === 'string') { if (/^(?:SUQz|UklGR|\/\/[t-vN-P])[A-Za-z0-9+/\s]+={0,2}\s*$/.test(x)) x = 'data:;base64,' + x; const d = /^data:[^,]*;base64,/.exec(x), t = d ? atob(x.slice(d[0].length)) : x; return Uint8Array.from(t, c => c.charCodeAt(0) & 255).buffer; }
+    if (x && typeof x.arrayBuffer === 'function') return x.arrayBuffer(); if (Array.isArray(x?.data || x)) return new Uint8Array(x.data || x).slice().buffer; return x ? new Uint8Array(x.buffer || x, x.byteOffset || 0, x.byteLength).slice().buffer : new ArrayBuffer(0);
   }
+  const hdOf = h => (typeof h === 'string' ? h : h && typeof h === 'object' ? (Array.isArray(h) ? h.map(x => (x.name ? x.name + ': ' + x.value : String(x))) : Object.entries(h).map(([k, v]) => k + ': ' + v)).join('\r\n') : '');
   const get = (url, headers, type) => within(new Promise((res, rej) => { const bad = m => rej(new FishErr(0, m || FISH_MSG[0]));
     if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method: 'GET', url, headers, responseType: type, timeout: 25000, anonymous: true, onload: r => { try { if (!(r.status >= 200 && r.status < 300)) return rej(new FishErr(r.status, FISH_MSG[r.status] || 'Fish trả về lỗi ' + r.status + '.')); if (type === 'json') res(typeof r.response === 'object' && r.response ? r.response : JSON.parse(r.responseText || r.response)); else toBuf(r.response).then(res, () => bad()); } catch { bad(); } }, onerror: () => bad(), ontimeout: () => bad('Fish trả lời quá lâu.') });
     else fetch(url, { headers, credentials: 'omit' }).then(r => r.ok ? r[type === 'json' ? 'json' : 'arrayBuffer']() : Promise.reject()).then(res, () => bad()); }), 27000);
@@ -2683,7 +2694,7 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
   function xReq(X, method, url, data, k = X.key, wait = 25000) {
     return new Promise(res => {
       const headers = { ...X.head(k), ...(data ? { 'Content-Type': 'application/json' } : {}) }, no = () => res({ st: 0, buf: new ArrayBuffer(0), hs: '' });
-      if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method, url, headers, data, responseType: 'arraybuffer', timeout: wait, anonymous: true, onload: r => toBuf(r.response).then(buf => res({ st: r.status, buf, hs: String(r.responseHeaders || '') }), no), onerror: no, ontimeout: no });
+      if (typeof GM_xmlhttpRequest === 'function') GM_xmlhttpRequest({ method, url, headers, data, responseType: 'arraybuffer', timeout: wait, anonymous: true, onload: r => toBuf(r.response).then(buf => res({ st: r.status, buf, hs: hdOf(r.responseHeaders) }), no), onerror: no, ontimeout: no });
       else fetch(url, { method, headers, body: data, credentials: 'omit' }).then(async r => res({ st: r.status, buf: await r.arrayBuffer(), hs: '' }), no);
     });
   }
@@ -3063,9 +3074,9 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
   }
   let vkErr = '';
   function vnView() {
-    const q = vnLeft(), out = q.r <= 1 || q.c < 1 || Date.now() < q.block, inp = h('input', { type: 'password', autocomplete: 'off', placeholder: 'vn_sk_…', 'aria-label': 'Khóa VieNeu', oninput: e => { const k = e.target.value.trim(); if (!k) return; if (/^vn_(?:sk|test)_[\w-]{8,200}$/.test(k)) { vkey = k; save('vkey', k); vnRest = 0; vkErr = ''; renderSheet(); toast('Đã lưu khóa VieNeu.'); } else if (e.inputType === 'insertFromPaste') { vkErr = 'Khóa VieNeu bắt đầu bằng vn_sk_. Chép lại rồi dán lần nữa.'; renderSheet(); } } });
+    vnSync(6e4); const q = vnLeft(), out = q.r <= 1 || q.c < 1 || Date.now() < q.block, inp = h('input', { type: 'password', autocomplete: 'off', placeholder: 'vn_sk_…', 'aria-label': 'Khóa VieNeu', oninput: e => { const k = e.target.value.trim(); if (!k) return; if (/^vn_(?:sk|test)_[\w-]{8,200}$/.test(k)) { vkey = k; save('vkey', k); save('vkout', 0); vnRest = 0; vkErr = ''; renderSheet(); toast('Đã lưu khóa VieNeu.'); } else if (e.inputType === 'insertFromPaste') { vkErr = 'Khóa VieNeu bắt đầu bằng vn_sk_. Chép lại rồi dán lần nữa.'; renderSheet(); } } });
     return [head('Giọng Việt VieNeu', true),
-      vkey ? list(h('div', { class: 'nv' }, h('span', { class: 'ic' }, icon('check')), h('span', { class: 'tx' }, h('b', {}, 'Đang dùng khóa riêng'), h('span', { class: 'dim' }, 'Khóa kết thúc bằng ' + vkey.slice(-4))), h('button', { class: 't', onclick: () => { vkey = ''; save('vkey', ''); vnRest = 0; renderSheet(); } }, 'Gỡ khóa')))
+      vkey ? list(h('div', { class: 'nv' }, h('span', { class: 'ic' }, icon('check')), h('span', { class: 'tx' }, h('b', {}, 'Đang dùng khóa riêng'), h('span', { class: 'dim' }, 'Khóa kết thúc bằng ' + vkey.slice(-4) + (vkOut() ? '. Hết lượt hôm nay, tool đang dùng phần miễn phí' : ''))), h('button', { class: 't', onclick: () => { save('vkout', 0); vkey = ''; save('vkey', ''); vnRest = 0; renderSheet(); } }, 'Gỡ khóa')))
         : h('div', { class: 'c', style: 'margin-top:0' }, h('h3', {}, out ? 'Hôm nay hết lượt miễn phí' : 'Dùng được ngay, không cần khóa'), h('p', { class: 'dim' }, out ? 'Lượt mới có lại lúc 0 giờ. Trong lúc đó tool đọc bằng giọng của máy.' : `Hôm nay còn ${num(q.c)} ký tự, ${Math.max(0, q.r - 1)} lần tạo giọng. Ai dùng chung wifi thì chung lượt.`)),
       !out && vnRest > Date.now() && h('p', { class: 'err', role: 'status' }, vnSay() + '. Trong lúc đó tool đọc bằng giọng của máy.'), !out && vnRest > Date.now() && h('button', { class: 'b w', onclick: () => { vnRest = 0; closeSheet(); if (Q) goTo(Q.i); } }, 'Thử lại ngay'),
       h('p', { class: 'note' }, 'Để dùng: thêm nhân vật, chọn nói tiếng Việt, rồi bấm Tìm giọng. Câu thoại được gửi sang VieNeu để tạo tiếng. Nghe lại câu cũ và nghe thử giọng không tốn lượt.'),
@@ -3549,7 +3560,7 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
   heed('ggdoc:stop', () => { if (!Q && busy()) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.64.2.1');
+  D.documentElement.setAttribute('data-ggdoc', '2.65.0.1');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); GM_registerMenuCommand('Đưa nút về chỗ cũ', () => { cfg.side = 'right'; cfg.y = .27; save('cfg', cfg); place(); orb.hidden = false; toast('Nút đang ở mép phải màn hình.'); }); } catch {}
