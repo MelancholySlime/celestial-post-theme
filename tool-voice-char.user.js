@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.52.0
+// @version      2.54.0
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -1076,7 +1076,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   const jobs = new Map();
   let altNo = load('noalt', 0), altWins = 0;
   function request(text, lang, id, k, model, fast, sp = 1, tag, ctl) {
-    const most = model === FREE ? Math.round(Math.min(45000, Math.max(24000, usual() * 2.2))) : 45000;
+    const most = model === FREE ? Math.round(Math.min(narrow() ? 85000 : 45000, Math.max(24000, usual() * 2.2))) : 45000;
     text = stage(text, lang); if (lang === 'vi' || (!lang && rxViet.test(text.replace(/\[[^\]]*\]/g, '')))) text = viCues(sayVi(text));
     const body = JSON.stringify({ text, reference_id: id || undefined, language: lang, format: 'mp3', mp3_bitrate: 128, chunk_length: 300, latency: fast && model !== FREE ? 'low' : 'balanced', normalize: true, ...(sp !== 1 ? { prosody: { speed: sp } } : {}) });
     const headers = { 'Authorization': 'Bearer ' + k, 'Content-Type': 'application/json', 'model': model };
@@ -1160,16 +1160,36 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   }
   const keyOf = (text, lang, id, sp = 1) => (isVN(id) ? ['v1', id, ...Object.values(vnBody(text, sp))] : ['2', cfg.model, id, lang === 'vi' ? 'vi-' + (cfg.viCue || 'vi') : lang, stage(text, lang), ...(sp !== 1 ? [sp] : [])]).join('|');
   const dropClip = async k => { pipes.delete(k); mem.delete(k); await idb('readwrite', st => st.delete(k)); };
-  let using = 0, hot = 0; const lineA = [], lineB = []; let MOST = load('oneway', 0) ? 2 : 5, BACK = load('oneway', 0) ? 1 : 4;
-  const nextUp = () => { while (using < MOST && lineA.length) { using++; hot++; lineA.shift()({ hot: 1 }); } while (using < (hot && cfg.model === FREE ? Math.min(BACK, hot + 1) : BACK) && lineB.length) { using++; lineB.shift()({ hot: 0 }); } }, promote = tag => { const i = lineB.findIndex(f => f.tag === tag); if (i >= 0) { lineA.push(lineB.splice(i, 1)[0]); nextUp(); } };
+  let using = 0, hot = 0; const lineA = [], lineB = []; let MOST = load('oneway', 0) ? 2 : 5, BACK = load('oneway', 0) ? 1 : 3;
+  const nextUp = () => { while (using < MOST && lineA.length) { using++; hot++; lineA.shift()({ hot: 1 }); } while (using < (hot && MOST < 5 ? Math.min(BACK, hot + 1) : BACK) && lineB.length) { using++; lineB.shift()({ hot: 0 }); } }, promote = tag => { const i = lineB.findIndex(f => f.tag === tag); if (i >= 0) { lineA.push(lineB.splice(i, 1)[0]); nextUp(); } };
   const slot = (fast, tag) => new Promise(r => { r.tag = tag; (fast ? lineA : lineB).push(r); nextUp(); }), free = z => { using--; hot -= z.hot; nextUp(); };
   let slowT = load('lat', { m: '', a: [] }); const jobAt = new Map();
-  const noteLat = ms => { if (slowT.m !== cfg.model) slowT = { m: cfg.model, a: [] }; slowT.a = [...slowT.a, Math.round(ms)].slice(-7); save('lat', slowT); };
+  const noteLat = ms => { if (slowT.m !== cfg.model) slowT = { m: cfg.model, a: [] }; slowT.a = [...slowT.a, Math.round(ms)].slice(-7); save('lat', slowT); watchLat(); };
+  /* Fish đang chậm (mỗi câu trên 20 giây): có khi do chính tool gửi nhiều câu cùng lúc mà Fish làm lần lượt từng câu.
+     Lúc đó chuyển sang gửi từng câu một, câu bạn chạm được ưu tiên tuyệt đối. Nhanh lại được thì giữ kiểu này nửa ngày, không thì 40 phút sau thử lại kiểu cũ. */
+  const WIDE = [load('oneway', 0) ? 2 : 5, load('oneway', 0) ? 1 : 3]; let lane = load('lane', { till: 0 });
+  const narrow = () => cfg.model === FREE && Date.now() < lane.till;
+  function setLane() { if (gauge?.on) return; [MOST, BACK] = narrow() ? [2, 1] : WIDE; }
+  function watchLat() {
+    const u = usual(); if (cfg.model !== FREE || gauge?.on) return;
+    if (!narrow() && slowT.a.length > 2 && u > 20000) { save('lane', lane = { till: Date.now() + 24e5, was: u }); slowT.a = slowT.a.slice(-1); }
+    else if (narrow() && !lane.ok && slowT.a.length > 3 && u < lane.was * .62) save('lane', lane = { ...lane, ok: 1, till: Date.now() + 432e5 });
+    setLane();
+  }
+  const liveCtl = new Set(), clearWay = keep => { for (const c of liveCtl) if (!keep.includes(c.k)) { c.off = true; c.kill?.(); } };
   const usual = () => { if (slowT.m !== cfg.model || !slowT.a.length) return 0; const a = [...slowT.a].sort((x, y) => x - y); return a[a.length >> 1]; };
   let lastFish = null;                       // lần gọi gấp gần nhất: đợi tới lượt bao lâu, Fish làm bao lâu, bao nhiêu chữ
   let extraAt = 0, twins = 0; const begun = new Map(), soft = e => [0, 429.1].includes(e.code) || e.code >= 500;
-  const late1 = () => usual() ? Math.min(12000, Math.max(3500, usual() * .5)) : 7000, late2 = () => late1() * 2.4, shed = l => l.forEach(c => { c.off = true; c.kill?.(); });
+  const late1 = () => narrow() ? Math.max(24000, usual() * 1.7) : usual() ? Math.min(12000, Math.max(3500, usual() * .5)) : 7000, late2 = () => late1() * 2.4, shed = l => l.forEach(c => { c.off = true; c.kill?.(); });
+  /* Bản trả tiền trả lời nhanh hơn hẳn. Chỉ dùng cho câu bạn đang ngồi đợi, và chỉ khi bạn bật. Cùng giọng, cùng model nên nghe không khác. */
+  const PRO = 's3-pro'; let turboNo = 0; const turboNow = m => !!cfg.turbo && m === FREE && !!Q && state === 'load' && Date.now() > turboNo;
+  const turboBad = e => { if (e.code === 402) { cfg.turbo = false; saveCfg(); toast('Tài khoản Fish hết số dư nên đã tắt phần gửi gấp. Tool dùng bản miễn phí như trước.', false, true); } else if (e.code !== -8) turboNo = Date.now() + 60000; };
+  const turboAsk = a => ask1(a[0], a[1], a[2], a[3], PRO, true, a[6], a[7], {}).then(b => { track(d => { d.p += new TextEncoder().encode(a[0]).length; }); return b; }, e => { turboBad(e); throw e; });
   function ask(...a) {
+    if (!a[5] || !turboNow(a[4])) return ask0(...a);
+    return new Promise((res, rej) => { let left = 2, sent = false; const free1 = () => { if (sent) return; sent = true; ask0(...a).then(res, bad); }, bad = e => { if (!--left) rej(e); else free1(); }, t = setTimeout(free1, 5000); turboAsk(a).then(b => { clearTimeout(t); sent = true; res(b); }, bad); });
+  }
+  function ask0(...a) {
     if (!a[5]) { const b = a.slice(0, 8); b.length = 8; return ask1(...b, {}); }
     return new Promise((res, rej) => {
       let live = 0, n = 0, over = false, mine = 0; const ts = [], cs = [], end = (f, x) => { if (over) return; over = true; twins -= mine; ts.forEach(clearTimeout); f(x); shed(cs); };
@@ -1186,9 +1206,11 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
       const more = must => { if (over || n > 1 || (!must && twins > 1)) return false; n++; live++; twins++; mine++; extraAt = Date.now(); const c = { alt: true }; cs.push(c); ask1(...a, c).then(b => { putClip(k, b); end(res, b); }, lost); return true; };
       const since = begun.get(k) || Date.now(); for (const w of [late1(), late2()]) ts.push(setTimeout(() => more(false), Math.max(300, since + w - Date.now())));
       job.then(b => end(res, b), e => { if (over) return; if (soft(e) && !n) more(true); lost(e); });
+      if (turboNow(a[4])) { live++; turboAsk(a).then(b => { putClip(k, b); end(res, b); }, lost); }
     });
   }
-  async function ask1(...a) { const ctl = a[8]; for (let k = 0; ; k++) { const t0 = Date.now(); const z = await slot(a[5], a[7]); if (ctl?.off) { free(z); throw new FishErr(-8, 'Đã bỏ lượt này.'); } const t1 = Date.now(); if (a[7]) begun.set(a[7], t1); if (begun.size > 80) begun.delete(begun.keys().next().value); try { const b = await request(...a); noteLat(Date.now() - t1); if (a[5]) lastFish = { q: t1 - t0, ms: Date.now() - t1, n: bare(a[0]).length, how: 'tải trọn' }; return b; } catch (e) { if (e.code !== 429.1 || k > 2 || ctl?.off) throw e; } finally { free(z); } await new Promise(z => setTimeout(z, 700 + 500 * k)); } }
+  async function ask1(...a) { const ctl = a[8]; if (ctl) { ctl.k = a[7]; liveCtl.add(ctl); } try { return await ask2(a, ctl); } finally { liveCtl.delete(ctl); } }
+  async function ask2(a, ctl) { watchLat(); for (let k = 0; ; k++) { const t0 = Date.now(); const z = await slot(a[5], a[7]); if (ctl?.off) { free(z); throw new FishErr(-8, 'Đã bỏ lượt này.'); } const t1 = Date.now(); if (a[7]) begun.set(a[7], t1); if (begun.size > 80) begun.delete(begun.keys().next().value); try { const b = await request(...a); if (a[4] === cfg.model) noteLat(Date.now() - t1); if (a[5]) lastFish = { q: t1 - t0, ms: Date.now() - t1, n: bare(a[0]).length, how: 'tải trọn' }; return b; } catch (e) { if (e.code !== 429.1 || k > 2 || ctl?.off) throw e; } finally { free(z); } await new Promise(z => setTimeout(z, 700 + 500 * k)); } }
   const noVi = () => Date.now() - load('novi', 0) < 6048e5;
   async function fishClip(text, lang, id, fast, sp) {
     if (isVN(id)) return vnClip(text, lang, id, sp);
@@ -1323,7 +1345,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     (async () => {
       const seat = await slot(true); const stopper = { f() {} }; p.stop = () => stopper.f(); let guard = 0;
       try {
-        p.at = Date.now(); const model = cfg.model, t = lang === 'vi' ? viCues(sayVi(stage(text, lang))) : stage(text, lang), body = JSON.stringify({ text: t, reference_id: id || undefined, language: lang, format: 'pcm', sample_rate: p.sr, chunk_length: 300, latency: model === FREE ? 'balanced' : 'low', normalize: true, ...(sp !== 1 ? { prosody: { speed: sp } } : {}) });
+        p.at = Date.now(); const model = turboNow(cfg.model) ? PRO : cfg.model, t = lang === 'vi' ? viCues(sayVi(stage(text, lang))) : stage(text, lang), body = JSON.stringify({ text: t, reference_id: id || undefined, language: lang, format: 'pcm', sample_rate: p.sr, chunk_length: 300, latency: model === FREE ? 'balanced' : 'low', normalize: true, ...(sp !== 1 ? { prosody: { speed: sp } } : {}) });
         const x = await openStream({ 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'model': model }, body, stopper);
         if (x.status >= 400) throw new FishErr(x.status === 429 && /concurrency/i.test(x.why || '') ? 429.1 : x.status, FISH_MSG[x.status] || 'Fish đang bận.');
         if (!x.stream || /html|json/i.test(x.type)) throw new FishErr(-9, '');
@@ -1333,10 +1355,11 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
           if (!p.n && !odd && u[0] === 123 && /"(?:status|message|detail)"/.test(new TextDecoder().decode(u.subarray(0, 200)))) { let c = 500; try { c = +JSON.parse(new TextDecoder().decode(u)).status || 500; } catch {} throw new FishErr(c, FISH_MSG[c] || 'Fish đang bận.'); }
           if (odd !== null) { const z = new Uint8Array(u.length + 1); z[0] = odd; z.set(u, 1); u = z; odd = null; } if (u.length % 2) { odd = u[u.length - 1]; u = u.subarray(0, u.length - 1); }
           const m = u.length / 2, dv = new DataView(u.buffer, u.byteOffset, u.length); if (p.n + m > p.buf.length) { const z = new Float32Array(Math.max(p.buf.length * 2, p.n + m)); z.set(p.buf.subarray(0, p.n)); p.buf = z; }
-          for (let i = 0; i < m; i++) p.buf[p.n + i] = dv.getInt16(i * 2, true) / 32768; p.n += m; if (!p.first && p.n) { p.first = Date.now(); late(p.first - p.at); noteLat(p.first - p.at); lastFish = { q: p.at - p.born, ms: p.first - p.at, n: bare(text).length, how: 'phát dần' }; go(p); }
+          for (let i = 0; i < m; i++) p.buf[p.n + i] = dv.getInt16(i * 2, true) / 32768; p.n += m; if (!p.first && p.n) { p.first = Date.now(); if (model === cfg.model) { late(p.first - p.at); noteLat(p.first - p.at); } lastFish = { q: p.at - p.born, ms: p.first - p.at, n: bare(text).length, how: 'phát dần' }; go(p); }
         }
         if (p.n < p.sr * .1) throw new FishErr(-9, ''); p.done = true; p.end = Date.now(); weigh(p); countClip(text, model);
       } catch (e) {
+        if (e instanceof FishErr && e.code === 402 && cfg.turbo && cfg.model === FREE) { turboBad(e); e = new FishErr(500, FISH_MSG[0]); }
         p.err = e instanceof FishErr ? e : new FishErr(p.n ? 0 : -9, FISH_MSG[0]); if (p.err.code === -9 || (p.err.code >= 400 && p.err.code < 500 && ![401, 402, 403, 404, 429, 429.1].includes(p.err.code))) noPipe(); if (p.err.code === 429) fishRest = Date.now() + 30000; p.done = true; no(p.err); if (!p.n) pipes.delete(k);
       } finally { clearTimeout(guard); free(seat); }
     })(); return p;
@@ -1495,7 +1518,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     if (usual() < 3000 || ls.some(l => l.tale || l.call)) return; const us = chainOf(ls, end).slice(0, 8).filter(u => useFish(u.v) && !isVN(u.v.id)); if (!us.length) return;
     const all = us.map(u => ({ ps: partsOf(ls, u), lang: u.lang, id: u.v.id, dur: ls.slice(u.i, u.j + 1).reduce((n, l) => n + l.text.length, 0) / (/zh|ja|ko/.test(u.lang) ? 4.6 : 14) * 1000 })), T = Date.now(); let bad = false;
     for (const x of all) for (const p of x.ps) if (!(await haveClip(p.k))) { p.wait = true; fishClip(p.y, x.lang, x.id, x === all[0]).then(() => { p.wait = false; }, () => { bad = true; }); }
-    while (tk === token && !bad && Date.now() - T < 45000) {
+    while (tk === token && !bad && Date.now() - T < 85000) {
       let room = 0, wait = 0; for (const [n, x] of all.entries()) { let left = 0; for (const p of x.ps) if (p.wait) left = Math.max(left, n ? 700 : 1, (jobAt.get(p.k) || Date.now()) + usual() * 1.1 - Date.now()); wait = Math.max(wait, left - room); room += x.dur; }
       if (wait <= 0) return; if (Q) { const due = Date.now() + wait; if (!Q.due || Math.abs(due - Q.due) > 1500) Q.due = due; if (state !== 'load') setState('load'); else drawCard(); }
       await new Promise(z => setTimeout(z, 250));
@@ -1520,14 +1543,17 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
         const l = ls[i], v = voiceOf(l), lang = langOf(l, v); if (tk !== token) return;
         Q.i = i; mark(l); setState(useFish(v) ? 'load' : 'play');
         // Nghe tiếp giữa một đoạn đã tạo: phát lại từ đúng câu đó, không gọi Fish lần nữa
-        let u = old && i > old.i && i <= old.j && old.j <= end && old.v === v ? old : null; if (!u && i === at && at && !Q.grow) { u = await coverOf(ls, i, end); if (tk !== token) return; if (u) old = u; } u = u || unitOf(ls, i, end); if (i === at) Q.how = u.text && await haveClip(keyOf(u.text, lang, v?.id)) ? 'có sẵn' : 'tạo mới'; if (tk !== token) return;
+        let u = old && i > old.i && i <= old.j && old.j <= end && old.v === v ? old : null; if (!u && i === at && at && !Q.grow) { u = await coverOf(ls, i, end); if (tk !== token) return; if (u) old = u; } if (!u && i === at && !Q.grow && narrow() && cfg.flow) { const w = chainOf(ls, end).find(x => i >= x.i && i <= x.j); if (w?.text && w.i < i && useFish(w.v) && jobs.has(keyOf(w.text, w.lang, w.v.id))) old = u = w; }
+        u = u || unitOf(ls, i, end); const whole = i === at && !Q.grow && narrow() && !!u.text && u.text.length < 420;
+        if (i === at && narrow() && useFish(v) && !isVN(v.id)) { const ks = u.text ? [keyOf(u.text, lang, v.id)] : headFirst(actOf(l, v).rich, lang).concat(pieces(actOf(l, v).rich)).map(p => keyOf(p, lang, v.id)); if (!(await haveClip(ks[0]))) { if (tk !== token) return; clearWay(ks); } }
+        if (i === at) Q.how = u.text && await haveClip(keyOf(u.text, lang, v?.id)) ? 'có sẵn' : 'tạo mới'; if (tk !== token) return;
         /* Vừa bấm nghe mà cả cụm chưa tạo sẵn: tạo riêng câu đầu để có tiếng ngay, phần sau tạo song song */
         const known = async x => !!x && (pipes.has(keyOf(x.text, lang, v.id)) || jobs.has(keyOf(x.text, lang, v.id)) || !!(await getClip(keyOf(x.text, lang, v.id))));
         let one = null, src = null; const stream = useFish(v) && u !== old && canFlow() && pipeOk(v);
         if (stream) { one = oneShot(l, v); if (u.text && u.j > i && !(await known(u)) && flows(one) && await known(one)) u = { i, j: i, v, lang, text: '' }; if (tk !== token) return; }
-        if (!(stream && flows(u.text ? u : one)) && i === at && u !== old && u.j > i && useFish(v) && !isVN(v.id)) { const ready = await getClip(keyOf(u.text, lang, v.id)); if (tk !== token) return; if (!ready && !jobs.has(keyOf(u.text, lang, v.id))) u = { i, j: i, v, lang, text: '' }; }
-        let first = null; if (useFish(v) && !isVN(v.id) && usual() > 3000 && !Q.how.startsWith('có')) { const ks = [...(u.text ? [keyOf(u.text, lang, v.id)] : []), ...partsOf(ls, { i, text: '', v, lang }).slice(0, 1).map(p => p.k)], t0 = Math.min(...ks.map(k => jobAt.get(k) || Infinity), Date.now()); Q.due = t0 + usual(); drawCard(); }
-        if (i === at && u !== old && useFish(v) && !isVN(v.id)) { first = await sooner(ls, i, u, v, lang, tk); if (tk !== token) return; if (first === 'head') u = { i, j: i, v, lang, text: '' }; }
+        if (!(stream && flows(u.text ? u : one)) && i === at && !whole && u !== old && u.j > i && useFish(v) && !isVN(v.id)) { const ready = await getClip(keyOf(u.text, lang, v.id)); if (tk !== token) return; if (!ready && !jobs.has(keyOf(u.text, lang, v.id))) u = { i, j: i, v, lang, text: '' }; }
+        let first = null; if (useFish(v) && !isVN(v.id) && usual() > 3000 && !Q.how.startsWith('có')) { const ks = [...(u.text ? [keyOf(u.text, lang, v.id)] : []), ...partsOf(ls, { i, text: '', v, lang }).slice(0, 1).map(p => p.k)], t0 = Math.min(...ks.map(k => jobAt.get(k) || Infinity), Date.now()); Q.due = turboNow(cfg.model) ? Date.now() + 3000 : t0 + usual(); drawCard(); }
+        if (i === at && !whole && u !== old && useFish(v) && !isVN(v.id)) { first = await sooner(ls, i, u, v, lang, tk); if (tk !== token) return; if (first === 'head') u = { i, j: i, v, lang, text: '' }; }
         const nx = u.j < end && !ls[u.j + 1].tale ? ls[u.j + 1] : null; old = null;
         if (nx && Date.now() > fishRest) setTimeout(() => { if (tk !== token) return; const n = unitOf(ls, u.j + 1, end); if (useFish(n.v) && (vkey || !isVN(n.v.id))) fishClip(n.text || pieces(actOf(nx, n.v).rich)[0], n.lang, n.v.id).then(() => { const m = ls[n.j + 1]; if (tk !== token || n.j >= end || !m || m.tale || Date.now() < fishRest) return; const z = unitOf(ls, n.j + 1, end); if (useFish(z.v) && !isVN(z.v.id)) fishClip(z.text || pieces(actOf(m, z.v).rich)[0], z.lang, z.v.id).catch(() => {}); }, () => {}); }, i === at ? 30 : 400);
         let buf = null, heavy = 0, played = false; const go = first === 'head' ? null : u.text ? u : one, k0 = go ? keyOf(go.text, lang, v?.id) : '';
@@ -1693,21 +1719,33 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   }
   /* Đang nghe đều và dùng bản miễn phí thì tạo sẵn cả lượt, lần lượt từng đoạn, để chạm câu nào cũng có tiếng ngay.
      Lâu chưa nghe, bản trả tiền, hoặc hôm nay đã chạm giới hạn thì chỉ tạo sẵn đoạn đang nhìn. */
-  const full = new WeakSet(); let filling = false, talkAt = 0;
+  let fillGen = 0, fillT = null, fillKey = '', talkAt = 0;
   const calm = t => cfg.pre && key && t.isConnected && !D.hidden && !running() && Date.now() >= fishRest && Date.now() - talkAt > 15000;
-  async function fill(t, i = 0) {
-    if (filling || full.has(t) || !calm(t)) return; const ls = linesOf(t); if (!ls.length) return; filling = true;
+  /* Mọi câu đang hiện trên màn hình, câu gần giữa màn hình xếp trước, dù thuộc lượt nào */
+  function inView() {
+    const [top, bot] = area(), mid = (top + bot) / 2, out = []; for (const t of onScreen()) for (const l of linesOf(t)) { if (l.tale) continue; const r = l.range.getBoundingClientRect(); if (r.height && r.bottom > top && r.top < bot) out.push({ t, i: l.i, d: Math.abs((r.top + r.bottom) / 2 - mid) }); }
+    return out.sort((a, b) => a.d - b.d);
+  }
+  /* Làm sẵn theo thứ tự: câu đang hiện, phần còn lại của lượt đó, rồi vài câu ở lượt kề. Bạn lướt đi chỗ khác thì bỏ hàng cũ, làm chỗ mới trước. */
+  async function fill(t, eyes) {
+    if (!t || !calm(t)) return; watchLat(); const seen = eyes || inView().slice(0, 12), key0 = seen.map(x => x.i).join() + '|' + linesOf(t).length; if (fillT === t && fillKey === key0) return;
+    const me = ++fillGen, on = () => me === fillGen && calm(t); fillT = t; fillKey = key0; let miss = false;
+    const day = usage()[dayOf()] || {}, lim = (day.lim || []).length, all = cfg.model === FREE && Date.now() - heard < 1728e5 && !lim && (day.c || 0) < 900, chains = new Map(), todo = [], had = new Set();
+    const of = x => { if (!chains.has(x)) { const ls = linesOf(x); chains.set(x, { ls, us: cfg.follow ? chainOf(ls, ls.length - 1) : ls.map((_, k) => unitOf(ls, k, k)) }); } return chains.get(x); };
+    const add = (x, u) => { if (!u || had.has(u)) return; had.add(u); todo.push([of(x).ls, u]); };
+    for (const x of seen) add(x.t, of(x.t).us.find(u => x.i >= u.i && x.i <= u.j));
+    if (!todo.length) add(t, of(t).us[0]); if (!all) todo.splice(1); else if (narrow()) todo.splice(5);
+    else { const { us } = of(t), at = Math.max(0, us.findIndex(u => had.has(u))); for (const u of [...us.slice(at), ...us.slice(0, at).reverse()].slice(0, 24)) add(t, u);
+      if ((day.c || 0) < 400) { const ts = turns().filter(x => !isUser(x)), n = ts.indexOf(t); if (ts[n - 1]) of(ts[n - 1]).us.slice(-4).reverse().forEach(u => add(ts[n - 1], u)); if (ts[n + 1]) of(ts[n + 1]).us.slice(0, 4).forEach(u => add(ts[n + 1], u)); } }
     try {
-      const us = cfg.follow ? chainOf(ls, ls.length - 1) : ls.map((_, k) => unitOf(ls, k, k)), at = Math.max(0, us.findIndex(u => i >= u.i && i <= u.j)), lim = (usage()[dayOf()]?.lim || []).length;
-      const all = cfg.model === FREE && Date.now() - heard < 864e5 && !lim, todo = (all ? [...us.slice(at), ...us.slice(0, at)] : us.slice(at, at + 1)).slice(0, 8); full.add(t);
-      const duty = todo.entries(), run1 = async () => { for (const [n, u] of duty) {
-        if (!calm(t)) { full.delete(t); return; } while (Q && (state === 'load' || state === 'play')) { await new Promise(z => setTimeout(z, 500)); if (!calm(t)) { full.delete(t); return; } }
+      const duty = todo.entries(), run1 = async () => { for (const [n, [ls, u]] of duty) {
+        if (!on()) { miss = true; return; } while (Q && (state === 'load' || state === 'play')) { await new Promise(z => setTimeout(z, 500)); if (!on()) { miss = true; return; } }
         if (!useFish(u.v) || isVN(u.v.id)) continue; const x = u.text ? u : oneShot(ls[u.i], u.v), ts = x ? [x.text] : pieces(actOf(ls[u.i], u.v).rich);
         if (!canFlow() && !u.text) ts.splice(0, ts.length, ...headFirst(actOf(ls[u.i], u.v).rich, u.lang));
-        for (const y of ts) { const k = keyOf(y, u.lang, u.v.id); if (await haveClip(k)) continue; try { if (!n && x && pipeOk(u.v) && flows(x)) { await voiceSrc(y, u.lang, u.v, 1, true); const p = pipes.get(k); for (let z = 0; p && !p.done && z < 200; z++) await new Promise(q => setTimeout(q, 150)); } else await fishClip(y, u.lang, u.v.id); } catch { full.delete(t); return; } }
+        for (const y of ts) { const k = keyOf(y, u.lang, u.v.id); if (await haveClip(k)) continue; if (!on()) { miss = true; return; } try { if (!n && x && canFlow() && pipeOk(u.v) && flows(x)) { await voiceSrc(y, u.lang, u.v, 1, true); const p = pipes.get(k); for (let z = 0; p && !p.done && z < 200; z++) await new Promise(q => setTimeout(q, 150)); } else { if (!n) setTimeout(() => on() && promote(k), 60); await fishClip(y, u.lang, u.v.id, false); } } catch { miss = true; return; } }
       } };
-      await Promise.all(canFlow() || BACK < 2 ? [run1()] : [run1(), run1(), run1(), run1()]);
-    } finally { filling = false; }
+      await Promise.all(Array.from({ length: Math.max(1, BACK) }, run1));
+    } finally { if (me === fillGen && miss) { fillT = null; fillKey = ''; } }
   }
   const rich = () => cfg.pre && key && cfg.model === FREE && cfg.flow && cfg.follow && !cfg.tale && !D.hidden && Date.now() >= fishRest && Date.now() - heard < 864e5 && Date.now() - talkAt > 15000 && !(usage()[dayOf()]?.lim || []).length;
   const sent = new WeakMap();
@@ -1722,8 +1760,10 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   }
   let restK = '', restN = 0; const eyed = new WeakSet();
   function eyeAhead() {
-    if (!cfg.pre || !key || D.hidden || Q || open || running() || Date.now() < fishRest || Date.now() - heard > 1728e5) { restN = 0; return; } const [ls, i] = linesHere(), l = ls[i]; if (!l || !l.turn || l.tale) { restN = 0; return; }
-    const k = l.i + l.text.slice(0, 40); if (k !== restK) { restK = k; restN = 0; return; } if (++restN < 2 || restN % 8 !== 2 || full.has(l.turn)) return; if (cfg.tale) { if (!eyed.has(l.turn)) { eyed.add(l.turn); ahead(l); } return; } fill(l.turn, l.i);
+    if (!cfg.pre || !key || D.hidden || Q || open || running() || Date.now() < fishRest || Date.now() - heard > 1728e5) { restK = ''; restN = 0; return; }
+    if (cfg.tale) { const [ls, i] = linesHere(), l = ls[i]; if (l?.turn && !l.tale && !eyed.has(l.turn)) { eyed.add(l.turn); ahead(l); } return; }
+    const eyes = inView().slice(0, 12), l = eyes[0]; if (!l) { restK = ''; restN = 0; return; }
+    const k = eyes.map(x => x.i + linesOf(x.t)[x.i]?.text.slice(0, 12)).sort().join('|'); if (k !== restK) { restK = k; restN = 0; return; } restN++; fill(l.t, eyes);
   }
   let live = null, idle = null;
   const freshFrom = t => idle && idle.t === t && idle.n && t.textContent.startsWith(idle.head) ? idle.n : 0;
@@ -1799,7 +1839,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     if (run || ++still !== 2) return;
     underline(); const from = t ? freshFrom(t) : 0;
     if (t) { idle = { t, head: t.textContent.slice(0, 80), n: linesOf(t).length }; if (cfg.call) { const { st } = markCalls(t); if (!!calls[cid]?.on !== st.on || (st.on && (calls[cid]?.who || '') !== st.who)) putCall({ on: st.on, who: st.who }); } }
-    if (!seenRun) return; seenRun = false; if (t && rich()) { const g = t; setTimeout(() => fill(g), 60); } else preload(t);
+    if (!seenRun) return; seenRun = false; if (t && rich()) { const g = t; setTimeout(() => { if (onScreen().includes(g)) fill(g); else preload(g); }, 60); } else preload(t);
     if (live) { endLive(t); spoken = s; return; }
     if (t && from && linesOf(t).length <= from && !cfg.tale) return;   // lượt này không có câu mới
     if (t && cfg.call && spoken !== s) { const { ls } = markCalls(t), use = pickTel(ls, from); if (use.some(l => l.call)) { spoken = s; if (cfg.auto && cfg.tale) tellTurn(t); else playLines(use); return; } }
@@ -2351,7 +2391,7 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
         me.ms = (Date.now() - T) / Math.max(1, me.n + me.bad); dlShow();
       }
     };
-    await Promise.all(Array.from({ length: BACK < 2 ? 1 : 4 }, work)); for (const p of list) dlOwn.delete(p.k); if (dl !== me) return; if (me.st === 'run') { me.st = 'done'; toast(me.total ? `Đã tải xong ${me.n} đoạn giọng.` : 'Không có đoạn nào cần tải thêm.'); } else if (me.why) toast(me.why); stock = null; dlShow();
+    await Promise.all(Array.from({ length: Math.max(1, BACK) }, work)); for (const p of list) dlOwn.delete(p.k); if (dl !== me) return; if (me.st === 'run') { me.st = 'done'; toast(me.total ? `Đã tải xong ${me.n} đoạn giọng.` : 'Không có đoạn nào cần tải thêm.'); } else if (me.why) toast(me.why); stock = null; dlShow();
   }
   const DL_KEEP = /^(?:keep\||fxpack\||ufx\|)/;
   async function countStock() {
@@ -2441,14 +2481,16 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
       const one = b > 700 && three > b * 2.2; save('oneway', one ? 1 : 0); g.set = one;
       g.say = net > 3000 ? 'Chậm ở mạng, từ máy bạn tới Fish.' : one ? 'Fish làm lần lượt từng câu. Từ giờ tool sẽ ưu tiên câu bạn chạm, bớt tạo sẵn cùng lúc.' : plain > 5000 ? 'Chậm ở Fish. Câu ngắn, giọng mặc định cũng phải đợi lâu.' : b - plain > 4000 ? `Chậm ở giọng của ${v.names[0]}. Thử giọng khác sẽ nhanh hơn.` : a - b > 4000 ? `Giọng của ${v.names[0]} chỉ chậm ở câu đầu tiên, các câu sau nhanh.` : 'Lúc này Fish trả lời nhanh.';
     } catch (e) { g.rows[g.rows.length - 1] && (g.rows[g.rows.length - 1].val = 'lỗi'); g.say = e.message || 'Không đo được.'; }
-    finally { g.on = false; MOST = g.set === undefined ? keepA : g.set ? 2 : 5; BACK = g.set === undefined ? keepB : g.set ? 1 : 3; nextUp(); draw(); }
+    finally { g.on = false; if (g.set !== undefined) { [WIDE[0], WIDE[1]] = g.set ? [2, 1] : [5, 3]; save('lane', lane = { till: 0 }); } setLane(); nextUp(); draw(); }
   }
   function fishView() {
     if (!key) return [head('Fish Audio', true), ...keyView(voices().some(v => v.id && !isVN(v.id))).filter(Boolean)];
     const d = usage()[dayOf()];
     return [head('Fish Audio', true), list(h('div', { class: 'nv' }, h('span', { class: 'ic' }, icon('check')), h('span', { class: 'tx' }, h('b', {}, 'Đã nối'), h('span', { class: 'dim' }, 'Khóa kết thúc bằng ' + key.slice(-4))), h('button', { class: 't', onclick: () => { key = ''; save('key', ''); fishRest = 0; renderSheet(); } }, 'Gỡ khóa')),
         nav('chart', 'Hôm nay đã dùng', d ? `${num(d.n)} ký tự, ${num(d.c)} lần tạo giọng${d.lim.length ? ', đã bị Fish chặn' : ''}` : 'Chưa dùng', '', () => go('use'))),
+      narrow() && h('p', { class: 'note', role: 'status' }, `Fish đang chậm${usual() ? `, khoảng ${Math.round(usual() / 1000)} giây mỗi câu` : ''}. Tool đang gửi từng câu một, câu bạn chạm được làm trước.`),
       sec('Model'), list(...Object.entries(MODELS).map(([k, n]) => h('button', { class: 'nv' + (cfg.model === k ? ' on' : ''), 'aria-pressed': String(cfg.model === k), onclick: () => { cfg.model = k; saveCfg(); fishRest = 0; renderSheet(); } }, h('span', { class: 'tx' }, h('b', {}, n), h('span', { class: 'dim' }, MODEL_SAY[k])), h('span', { class: 'ck' })))),
+      cfg.model === FREE && list(sw('play', 'Gửi gấp câu đang phải đợi', 'Chỉ câu bạn chạm mà chưa có sẵn mới dùng S3 Pro, thường tới trong vài giây. Trừ tiền Fish, khoảng 300 câu mỗi 1 USD', !!cfg.turbo, () => { cfg.turbo = !cfg.turbo; turboNo = 0; })),
       h('p', { class: 'note' }, 'Câu đã nghe rồi thì nghe lại không tính thêm.'),
       sec('Giọng tới chậm?'), list(h('button', { class: 'nv', disabled: !!gauge?.on, onclick: () => { stop(); measure(); } }, h('span', { class: 'ic' }, icon('chart')), h('span', { class: 'tx' }, h('b', {}, gauge?.on ? 'Đang đo…' : gauge ? 'Đo lại' : 'Đo tốc độ'), h('span', { class: 'dim' }, 'Gửi vài câu ngắn để biết chậm ở đâu. Không phát tiếng.'))),
         ...(gauge?.rows || []).map(x => h('div', { class: 'nv' }, h('span', { class: 'tx' }, h('span', { class: 'dim' }, x.name)), h('b', {}, x.val)))), gauge?.say && h('p', { class: 'note', role: 'status' }, gauge.say)].filter(Boolean);
@@ -2771,7 +2813,7 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
   heed('ggdoc:stop', () => { if (!Q && busy()) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.52.0');
+  D.documentElement.setAttribute('data-ggdoc', '2.54.0');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); } catch {}
