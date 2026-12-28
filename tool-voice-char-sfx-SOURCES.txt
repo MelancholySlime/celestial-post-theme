@@ -1,56 +1,154 @@
-Nguồn tiếng động của Tool Voice Char (tool-voice-char-sfx-1.bin)
-Tất cả là CC0 1.0 (thuộc về công cộng). Đã cắt ngắn, chỉnh âm lượng, nén lại. Các tiếng hôn được tạo bằng máy.
+Nguồn tiếng động của Tool Voice Char (tool-voice-char-sfx-2.bin)
+Tất cả là CC0 1.0 (thuộc về công cộng). Đã cắt ngắn, chỉnh âm lượng, nén lại.
 
 Freesound, lấy qua bộ ESC-50, chỉ dùng clip ghi CC0:
+- 01-21 Footsteps, sneakers on gravel and leaves.wav, MentalSanityOff, http://www.freesound.org/people/MentalSanityOff/sounds/218304/
 - 20120720Thunder.wav, daveincamas, http://www.freesound.org/people/daveincamas/sounds/161519/
-- Breaking Glass #1.wav, Agaxly, http://www.freesound.org/people/Agaxly/sounds/233607/
+- Cat Wants Food, Oneirophile, http://www.freesound.org/people/Oneirophile/sounds/120160/
+- Cat meow, philsapphire, http://www.freesound.org/people/philsapphire/sounds/256452/
 - Church bells.wav, Ohrwurm, http://www.freesound.org/people/Ohrwurm/sounds/87936/
 - Clap.mp3, therabidfrog, http://www.freesound.org/people/therabidfrog/sounds/76408/
+- Clock.Windup.Bell.Antique.wav, jessepash, http://www.freesound.org/people/jessepash/sounds/139958/
 - CrDr_005.wav, tec studios, http://www.freesound.org/people/tec%20studios/sounds/107120/
+- Creaking pier, morosopher, http://www.freesound.org/people/morosopher/sounds/191497/
+- Dog Barks.wav, UnderlinedDesigns, http://www.freesound.org/people/UnderlinedDesigns/sounds/191687/
 - Door Knock - with urgency.wav, FreqMan, http://www.freesound.org/people/FreqMan/sounds/144510/
 - Eating Oatmeal, qubodup, http://www.freesound.org/people/qubodup/sounds/169907/
 - Essen schluerfen schmatzgen ruelpsen trinken Stuhl schieben 2.WAV, diggy, http://www.freesound.org/people/diggy/sounds/207836/
 - Fast food soda with ice, sip slurp straw.wav, MentalSanityOff, http://www.freesound.org/people/MentalSanityOff/sounds/188191/
-- Fire Crackling 01.wav, kingsrow, http://www.freesound.org/people/kingsrow/sounds/181563/
 - Footsteps Wooden Stairs Squeaking 1.wav, RutgerMuller, http://www.freesound.org/people/RutgerMuller/sounds/51149/
 - Footsteps in Factory Hall on Wood and Concrete.wav, RutgerMuller, http://www.freesound.org/people/RutgerMuller/sounds/155858/
 - Glass Break, avrahamy, http://www.freesound.org/people/avrahamy/sounds/141563/
 - Gulp.mp3, Alvinwhatup2, http://www.freesound.org/people/Alvinwhatup2/sounds/133977/
 - Knocking.wav, GodofPH, http://www.freesound.org/people/GodofPH/sounds/114254/
-- Louisiana Rain 1.wav, uberhuberman, http://www.freesound.org/people/uberhuberman/sounds/21189/
+- LBS_FX DOG Small Alert Bark001.wav, LittleBigSounds, http://www.freesound.org/people/LittleBigSounds/sounds/163459/
 - Man Eating Teriyaki Noodles.wav, marcjunker, http://www.freesound.org/people/marcjunker/sounds/204114/
 - Opening beer can 1.wav, beansqueso31, http://www.freesound.org/people/beansqueso31/sounds/236299/
 - Pouring Liquid.wav, Dvideoguy, http://www.freesound.org/people/Dvideoguy/sounds/207781/
 - Pouring Water, runirasmussen, http://www.freesound.org/people/runirasmussen/sounds/172377/
 - Sip of coffee, swallow then "ah", odditonic, http://www.freesound.org/people/odditonic/sounds/194808/
 - Soda Can Open.aif, timgormly, http://www.freesound.org/people/timgormly/sounds/144031/
-- Soft, Chilled Crickets Field Recording, rayjensen, http://www.freesound.org/people/rayjensen/sounds/202749/
 - Ticking Clock, AntumDeluge, http://www.freesound.org/people/AntumDeluge/sounds/188033/
+- Toilet Flush, LanDub, http://www.freesound.org/people/LanDub/sounds/182404/
 - Typing External Keyboard 2.wav, BigKahuna360, http://www.freesound.org/people/BigKahuna360/sounds/155568/
+- Water dripping on metal.wav, Adam_N, http://www.freesound.org/people/Adam_N/sounds/166324/
 - Water drop, Elfman-Rox, http://www.freesound.org/people/Elfman-Rox/sounds/156907/
 - Water splash 1.wav, Adam_N, http://www.freesound.org/people/Adam_N/sounds/164594/
 - Water_Drink.wav, Q.K., http://www.freesound.org/people/Q.K./sounds/56270/
-- Waves in sea.wav, Ryding, http://www.freesound.org/people/Ryding/sounds/125966/
+- Wet Footsteps in Small Shower Cabin.wav, RutgerMuller, http://www.freesound.org/people/RutgerMuller/sounds/51147/
 - Window_Knocking_Door_Interior-perspective_Exterior_Bang_Aggressive.wav, tompallant, http://www.freesound.org/people/tompallant/sounds/261068/
-- bird chirps4.wav, keweldog, http://www.freesound.org/people/keweldog/sounds/182795/
 - car-horn.wav, krissyeliot, http://www.freesound.org/people/krissyeliot/sounds/125520/
+- cat meow, tuberatanka, http://www.freesound.org/people/tuberatanka/sounds/110011/
 - clock_tick_close.wav, life_interconnected, http://www.freesound.org/people/life_interconnected/sounds/62849/
 - creaking door.wav, Bratok999, http://www.freesound.org/people/Bratok999/sounds/173568/
+- dogbark.wav, ipears1, http://www.freesound.org/people/ipears1/sounds/118072/
 - door hinge squeak creak o,c.aiff, kyles, http://www.freesound.org/people/kyles/sounds/51805/
 - door knock 2.wav, ripper351, http://www.freesound.org/people/ripper351/sounds/151089/
 - door knock.wav, XxBirdoxX, http://www.freesound.org/people/XxBirdoxX/sounds/52290/
-- door knock.wav, semccab, http://www.freesound.org/people/semccab/sounds/154378/
 - drinking from a cup (sipping), scottc6115, http://www.freesound.org/people/scottc6115/sounds/204202/
 - drops in a glass.WAV, Millavsb, http://www.freesound.org/people/Millavsb/sounds/197871/
 - footsteps on wood, Mydo1, http://www.freesound.org/people/Mydo1/sounds/198962/
-- glass-shattering_01.ogg, C_Rogers, http://www.freesound.org/people/C_Rogers/sounds/203375/
+- gurgles.aif, alienistcog, http://www.freesound.org/people/alienistcog/sounds/122763/
 - kast_extreem_kraken.mp3, stijnjobse, http://www.freesound.org/people/stijnjobse/sounds/103401/
-- pukanie1.wav, colo777, http://www.freesound.org/people/colo777/sounds/251426/
+- old alarm clock ringing, tuberatanka, http://www.freesound.org/people/tuberatanka/sounds/102435/
 - swallowing.wav, freakinbehemoth, http://www.freesound.org/people/freakinbehemoth/sounds/243635/
-- winter wind 01a.aiff, klangfabrik, http://www.freesound.org/people/klangfabrik/sounds/117504/
+
+Freesound, lấy qua github.com/moyuwanq-ai/moyutv-sound-library, đều ghi CC0:
+- 1/100 second camera shutter, FenrirFangs, https://freesound.org/s/213180/
+- 160928_0049 wind, toiletrolltube, https://freesound.org/s/361414/
+- Asian Restaurant. wav, gusgus26, https://freesound.org/s/414297/
+- Big Splash, Bird_man, https://freesound.org/s/316744/
+- Birds Chirping 01 - Down small park lane, swiftoid, https://freesound.org/s/182503/
+- Birds Chirping 03, swiftoid, https://freesound.org/s/182501/
+- Birds_Chirping_Busy, CapsLok, https://freesound.org/s/254082/
+- Bottle Caps, MikeRat, https://freesound.org/s/188226/
+- Bottle Smash, Roxis_Boy, https://freesound.org/s/401619/
+- Car Horn Honk, bigmanjoe, https://freesound.org/s/349922/
+- Claping, Igor1998, https://freesound.org/s/391282/
+- Closing door with reverb, xavimuse, https://freesound.org/s/232895/
+- Crickets, bruce965, https://freesound.org/s/403294/
+- Cutlery in A Drawer, dslrguide, https://freesound.org/s/321479/
+- Cutting with a kitchen knive, edhutschek, https://freesound.org/s/214359/
+- Deep Explosion, Kodack, https://freesound.org/s/258195/
+- Desk Thud, JWMalahy, https://freesound.org/s/146977/
+- Digital Phone Ring, Perkin, https://freesound.org/s/178377/
+- Dishes, Nomadyag, https://freesound.org/s/193060/
+- Door Close, timgormly, https://freesound.org/s/148905/
+- Door Knocks, harrietniamh, https://freesound.org/s/219668/
+- Door knocking (Angry), Macif, https://freesound.org/s/194365/
+- Doorbell Notification, TheBuilder15, https://freesound.org/s/415763/
+- Doorbell, vdr3, https://freesound.org/s/393333/
+- FireSound, mah1taS, https://freesound.org/s/434026/
+- Firework Multi Rocket, Kinoton, https://freesound.org/s/393581/
+- Footsteps boots, gpag1, https://freesound.org/s/392483/
+- Footsteps on Tiles, RutgerMuller, https://freesound.org/s/50725/
+- Glass Break 001, VSokorelos, https://freesound.org/s/346173/
+- Glass Smash, chewiesmissus, https://freesound.org/s/244238/
+- Hitting dish glass with fork, bpolat, https://freesound.org/s/200341/
+- Juicy Water Sounds, seanpclarey, https://freesound.org/s/405070/
+- Keyboard typing, badiyev, https://freesound.org/s/423627/
+- Liquor bottles clinking, chrillz3r, https://freesound.org/s/336521/
+- Medium Splash 1, timgormly, https://freesound.org/s/148317/
+- Metal Door Slam_SoundSmith, Lunardrive, https://freesound.org/s/48980/
+- Metal drawer with objects inside, LloydEvans09, https://freesound.org/s/185838/
+- Paper Ripping, piedoom, https://freesound.org/s/234221/
+- Phone Notification, limetoe, https://freesound.org/s/413691/
+- Put Down Keys, sophiehall3535, https://freesound.org/s/248046/
+- Rain in Discovery Park Seattle WA USA Nov 2015, davenatale, https://freesound.org/s/328995/
+- Ringtone: Kitchen phone (take 1), knufds, https://freesound.org/s/345812/
+- Running Up The Stairs, RutgerMuller, https://freesound.org/s/51163/
+- Small Explosion, Polytest, https://freesound.org/s/271979/
+- Small Zipper, Kinoton, https://freesound.org/s/352849/
+- Splashing water bathroom, cabled_mess, https://freesound.org/s/333349/
+- Stairway_running_door_slam, Tonbube, https://freesound.org/s/154831/
+- Tanger_elevator_button_closedoor, ggc9, https://freesound.org/s/233502/
+- Thud2, BMacZero, https://freesound.org/s/96137/
+- Thump, Macif, https://freesound.org/s/207824/
+- Thump; close, TylerAM, https://freesound.org/s/389665/
+- Thunder (close up), Martineerok, https://freesound.org/s/264826/
+- Thunder Clap And Rumble, Kinoton, https://freesound.org/s/397952/
+- VSH-19-fist-thump-concrete wall-kick, newagesoup, https://freesound.org/s/369120/
+- Water splash, nilbul, https://freesound.org/s/404829/
+- Waves, amccoy711, https://freesound.org/s/388408/
+- Wood impact 1, Adam_N, https://freesound.org/s/164587/
+- Writing on black board1, ta8keiteasy, https://freesound.org/s/231454/
+- Zipper sound, Kodack, https://freesound.org/s/256404/
+- Zipper, Swoboman87, https://freesound.org/s/108458/
+- Zipper, husky70, https://freesound.org/s/157288/
+- canon 40D camera shutter, blukotek, https://freesound.org/s/249321/
+- clink of glasses, SirMediabert, https://freesound.org/s/269395/
+- emptycanrattle, ipears1, https://freesound.org/s/118073/
+- foots playing in the water, akisloukas, https://freesound.org/s/352347/
+- going down stairs, Camo1018, https://freesound.org/s/425683/
+- grabbing cutlery, edhutschek, https://freesound.org/s/214357/
+- hand clap bedroom 3, toiletrolltube, https://freesound.org/s/180780/
+- keys, ipears1, https://freesound.org/s/118078/
+- keys_rattle6, vibe_crc, https://freesound.org/s/51446/
+- lino_10c_startassneakers_run, sturmankin, https://freesound.org/s/272554/
+- living room clap 7, toiletrolltube, https://freesound.org/s/180776/
+- mco_walk_b03, Fantozzi, https://freesound.org/s/166289/
+- metal_clank, vibe_crc, https://freesound.org/s/59317/
+- metal_rustle_clank, vibe_crc, https://freesound.org/s/59318/
+- mud of jungle footsteps by paul, aust_paul, https://freesound.org/s/30934/
+- paper_tear, bsumusictech, https://freesound.org/s/62469/
+- phone ringing, trip2000, https://freesound.org/s/52287/
+- plate, Closetwalrus, https://freesound.org/s/370298/
+- pouring water 02, mrbriandesign, https://freesound.org/s/163733/
+- pouring water into kitchen sink v.01, edhutschek, https://freesound.org/s/214343/
+- robust-door-closing, helenacm, https://freesound.org/s/232988/
+- running, jar jar vince, https://freesound.org/s/186434/
+- rustle.paper_Tear_3, batchku, https://freesound.org/s/10422/
+- sfx-car-start-1, davilca, https://freesound.org/s/161578/
+- swish Bamboo pole w insect net 12, ra_gun, https://freesound.org/s/75544/
+- swish twig, blukotek, https://freesound.org/s/254866/
+- traffic, jjjeahh, https://freesound.org/s/319184/
+- wash-the-dishes, Mickael_Leroi, https://freesound.org/s/402166/
+- water flowing from a tap, caculo, https://freesound.org/s/347038/
+- water pour into glass_near_nm, theneedle.tv, https://freesound.org/s/316686/
+- wood_18c_trekkingboots_run, sturmankin, https://freesound.org/s/273409/
+
+Bộ sưu tập github.com/lavenderdotpet/CC0-Public-Domain-Sounds (CC0): 100-CC0-SFX, 100-cc0-sfx-2, 30-cc0-sfx-loops, 40-cc0-water-splash-slime-sfx, Micro Pack - CaptSubtle - Melon, Micro Pack - Kitchen Knives, bb - Books, Paper, Writing (Jan 2021), bb - Bottle Plops (Apr 2021)
 
 Gói npm game-sound-effects 0.2.6 (Kenney, OpenGameArt, Freesound, CC0): freesound, opengameart, rpg-audio
 
-Bộ sưu tập github.com/lavenderdotpet/CC0-Public-Domain-Sounds (CC0): 100-CC0-SFX, 100-cc0-sfx-2, 25-CC0-mud-sfx, 30-cc0-sfx-loops, 40-cc0-water-splash-slime-sfx, 75-cc0-breaking-falling-hit-sfx, 80-CC0-creature-SFX, Micro Pack - Small Can, bb - Bottle Plops (Apr 2021), kenney_impactsounds
-
-Gói npm media-cut-workbench-sounds-sfx 0.1.0 (CC0): 025-punch.wav, 026-punch.wav, 031-glass-break.wav, 033-explosion.wav, 037-ding.wav, 057-typing.wav, 059-typing.wav, 062-message.wav, 063-message.wav, 064-toggle.wav, 065-toggle.wav, 076-alarm.wav, 079-vibrate.wav, 080-vibrate.wav, 081-camera-shutter.wav, 107-coins-pour.wav, 146-thunder.wav, 147-door-open.wav, 148-door-open.wav, 150-door-close.wav, 151-door-close.wav, 158-knock.wav, 160-water-pour.wav, 163-paper-tear.wav, 164-paper-tear.wav, 165-pencil-write.wav, 166-pencil-write.wav, 169-zipper.wav, 170-cup-clink.wav, 171-cup-clink.wav, 172-cup-clink.wav, 173-keys.wav, 175-tire-screech.wav, 176-elevator-ding.wav, 177-cat.wav, 185-fireworks.wav
+Gói npm media-cut-workbench-sounds-sfx 0.1.0 (CC0): 079-vibrate.wav, 147-door-open.wav, 148-door-open.wav
