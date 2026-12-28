@@ -2,7 +2,7 @@
 // @name         Tool Chat & Call - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      3.22.0.1
+// @version      3.22.1.1
 // @description  Nhắn tin, gọi điện với char, char cũng tự nhắn cho bạn. Giao diện như ứng dụng nhắn tin, gọi điện và ghi âm nghe được khi có Tool Voice Char. Chạy trên Google AI Studio, không cần API
 // @match        https://aistudio.google.com/*
 // @grant        GM_getValue
@@ -15,11 +15,11 @@
 // @grant        GM_registerMenuCommand
 // ==/UserScript==
 function start() {
-/* Tool Chat & Call v3.22.0.1 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
+/* Tool Chat & Call v3.22.1.1 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
 (() => {
 const main = PRE => {
   if (document.documentElement.hasAttribute('data-ggmsg-app')) return;
-  document.documentElement.setAttribute('data-ggmsg-app', '3.22.0.1');
+  document.documentElement.setAttribute('data-ggmsg-app', '3.22.1.1');
 
   /* ================= Lưu trữ ================= */
   const NS = 'ggmsg:';
@@ -150,6 +150,7 @@ const main = PRE => {
   .b.voice{min-width:178px;border-radius:24px!important;padding:8px 14px 8px 11px}.b.voice em{flex:1}.day{font-size:12.500px;font-weight:500;padding:20px 0 8px}
   .bar{background:none;box-shadow:none;margin:0;padding:7px 6px calc(9px + env(safe-area-inset-bottom));gap:2px;align-items:center}.bar:focus-within{box-shadow:none}.bar textarea{background:color-mix(in srgb,var(--ink) 6%,var(--bg));border-radius:22px;min-height:42px;padding:9px 15px}.bar textarea:focus{box-shadow:0 0 0 1.500px color-mix(in srgb,var(--c) 55%,transparent)}.bar .ib,.bar .go{color:var(--deep)}.bar .go,.bar .go:disabled{background:none}.bar .go:disabled{color:color-mix(in srgb,var(--mute) 60%,transparent)}
   .av.xs{width:16px;height:16px;font-size:8.500px;display:inline-grid;vertical-align:-3px;margin-right:4px}.meta .av.xs{display:inline-grid}img.av.xs{display:inline-block!important}.call .bar{width:100%;padding:4px 14px}
+  @supports (-webkit-touch-callout:none){input,textarea,select{font-size:16px!important}}
   @media (prefers-reduced-motion:reduce){*{animation:none!important}}`;
   const fab = h('button', { class: 'fab', 'aria-label': 'Mở tin nhắn của char' }, ico('chat', 24));
   const badge = h('span', { class: 'n', hidden: true }); fab.append(badge);
