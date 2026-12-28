@@ -2,7 +2,7 @@
 // @name         Tool Chat & Call - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      3.21.0.1
+// @version      3.22.0.1
 // @description  Nhắn tin, gọi điện với char, char cũng tự nhắn cho bạn. Giao diện như ứng dụng nhắn tin, gọi điện và ghi âm nghe được khi có Tool Voice Char. Chạy trên Google AI Studio, không cần API
 // @match        https://aistudio.google.com/*
 // @grant        GM_getValue
@@ -15,11 +15,11 @@
 // @grant        GM_registerMenuCommand
 // ==/UserScript==
 function start() {
-/* Tool Chat & Call v3.21.0.1 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
+/* Tool Chat & Call v3.22.0.1 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
 (() => {
 const main = PRE => {
   if (document.documentElement.hasAttribute('data-ggmsg-app')) return;
-  document.documentElement.setAttribute('data-ggmsg-app', '3.21.0.1');
+  document.documentElement.setAttribute('data-ggmsg-app', '3.22.0.1');
 
   /* ================= Lưu trữ ================= */
   const NS = 'ggmsg:';
@@ -422,7 +422,7 @@ const main = PRE => {
 - Mỗi câu 1 đến 2 chỉ dẫn, đổi cảm xúc giữa câu thì đặt thêm ở chỗ đổi. Câu bình thường để trống cũng được, nhưng cả lượt không được phẳng một màu.
 - Chọn trong các kiểu: [hít vào sâu, nén lại] [thở dài rất khẽ] [thở hắt ra bằng mũi] [bật hơi cười khẽ qua mũi] [cười nhạt] [ngắt nhịp 0.5s] [lặng 1.5s] [bỏ lửng cuối câu] [ngập ngừng, e dè] [run giọng, kìm nước mắt] [nghẹn ở cổ, ngắt chữ] [tức giận, kìm lại] [tỉnh bơ] [trêu chọc, kéo dài giọng] [dịu dàng, vỗ về] [hờn dỗi] [lạnh lùng nhưng giọng hơi run].
 - Càng đau càng nói nhỏ và chậm. Khóc hay níu kéo thì chẻ thành từng mẩu 2 đến 5 chữ. Cảm xúc nối từ câu trước sang, không đổi đột ngột.
-- Chỉ dẫn tả cảm xúc, nhịp, hơi thở, tiếng cười. Không tả chất giọng (trầm, khàn, đục, hạ giọng, thì thầm, sát máy) vì giọng đã chọn sẵn, chỉ ghi khi vừa ngủ dậy hoặc đang ốm.
+- Chỉ dẫn tả cảm xúc, nhịp, hơi thở, tiếng cười. Không tả chất giọng (trầm, khàn, đục, hạ giọng, thì thầm, sát máy) vì giọng đã chọn sẵn, chỉ ghi khi hoàn cảnh thật sự như vậy: gọi lén, ngái ngủ, đang ốm.
 - Cùng một cảm xúc, mỗi tính cách lộ ra một kiểu. Lạnh: càng xúc động càng ít chữ. Miệng độc: mắng trước, dịu lại sau. Dịu: chậm, mềm, có khoảng nghỉ. Nhút nhát: ngắt quãng, nói nhỏ. Lưu manh: cười trong giọng, lúc thật lòng thì hết cười. Bá đạo: câu mệnh lệnh ngắn, không hỏi. Sôi nổi: nhanh, dồn chữ. Chững chạc: đều, vững. Bám dính: kéo dài giọng, dỗi. Cộc: hai ba chữ, gằn. Chiếm hữu: êm đến đáng sợ. U uất: nhỏ, hụt hơi. Phúc hắc: ngọt, hơi chậm. Quyến rũ: chậm, lơi. Đanh đá: nhanh, sắc. Nghiêm: gọn, rõ. Lười: ngái ngủ, nuốt chữ. Ngây thơ: trong, nói thẳng.
 Phẳng: "我很想你。" Thật: "[bật hơi cười khẽ qua mũi] 没事就不能打给你？[ngắt nhịp 0.6s] [nhỏ dần, buông lơi] ……就是想听听你声音。 (Không có gì thì không gọi cho em được à? ……Chỉ muốn nghe giọng em thôi.)"`;
   const TYPES = `type: text (1 đến 3 bong bóng ngắn), emoji_only, kaomoji, voice, missed_call, incoming_call (gọi thật, user có thể bắt máy; lines là 1 đến 3 câu nói ngay khi user bắt máy), photo (text tả ảnh), react (emoji thả vào tin cuối của user), unsend (gửi rồi thu lại). Chỉ dùng kiểu hợp char_profile và bối cảnh. ${SPOKEN}`;
@@ -495,15 +495,45 @@ Phẳng: "我很想你。" Thật: "[bật hơi cười khẽ qua mũi] 没事�
   const askWay = t => !relay(t) && (!t.way || needMemo(t));
   const JWAY = '"call_style": { "pace": "slow|normal|fast", "pitch": "low|normal|high", "volume": "soft|normal|loud", "talk": "quiet|normal|chatty", "note": "" }';
   const WAYASK = t => `call_style: cách ${t.name} nói chuyện điện thoại, rút từ System instructions (giọng, nhịp nói, tính cách, tuổi, nghề). Chỗ nào prompt không nói thì suy từ tính cách, không trái prompt. pace là nhịp nói, pitch là giọng hơi thấp hay hơi cao, volume là nói nhỏ hay to. talk: quiet là ít nói, đợi user; chatty là nói dồn dập, liên tục, chưa đợi user đáp đã nói tiếp. note: tối đa 25 từ tả nét riêng khi gọi.`;
+  /* Cách một người thật nói trong từng hoàn cảnh. Chỉ nhắc phần đúng với lúc này, để dặn ngắn mà trúng */
+  const LIVE = [
+    ['gọi lén|trốn|lén|thì thầm|sợ (?:bị |người khác )?(?:nghe|bắt)|cả nhà ngủ', 'Gọi lén: câu rất ngắn, ghi [thì thầm]; có lúc im bặt giữa câu vì nghe tiếng động ("khoan… có người"), rồi nói tiếp; bị hỏi to thì giục nhỏ tiếng; phải cúp gấp cũng được.'],
+    ['buồn ngủ|ngái ngủ|ngủ dậy|mới dậy|bị đánh thức|lơ mơ|sắp ngủ', 'Buồn ngủ: ghi [ngái ngủ] hoặc [ngáp]; đáp chậm, "hửm?", nói dở rồi quên, trả lời lệch một nhịp, câu cuối chìm dần; thật thà hơn lúc tỉnh.'],
+    ['mệt|kiệt sức|thức trắng|rã rời|uể oải|tăng ca', 'Mệt: câu cụt, [thở dài], chậm đáp; giấu bằng "không sao" nhưng lộ ở hơi thở; cộc với người khác mà nương với user, tùy tính cách.'],
+    ['say|men rượu|ngà ngà', 'Hơi say: nói lan man, lặp chữ, tự cười, buột miệng điều lúc tỉnh không nói.'],
+    ['chạy|tập|thở dốc|leo', 'Thở dốc: cụm 2 đến 4 chữ, [thở dốc], bật cười vì hụt hơi, dịu dần về sau.'],
+    ['ăn|nhai', 'Đang ăn: ngừng để nhai, nói nốt ý sau, chê hay khen món một câu.'],
+    ['khóc|nghẹn', 'Vừa khóc: cố nói bình thường, vỡ ở đúng một chữ, đổi chuyện khi bị hỏi.'],
+    ['ốm|bệnh|sốt|cảm|đau', 'Không khỏe: câu ngắn, [ho khẽ] hoặc ngừng lấy hơi một lần, tránh nói về bệnh nếu tính hay giấu.'],
+    ['quán|bar|tiệc|nhà hàng|ồn|đông|chợ|siêu thị|sân bay|ga|bến|karaoke', 'Nơi công cộng: nói to hơn, "hả? nói lại đi", quay sang đáp người khác nửa câu rồi trở lại, thấy gì lạ thì buột miệng; chuyện riêng tư thì hạ giọng hoặc hẹn ra chỗ khác.'],
+    ['lái xe|kẹt xe', 'Lái xe: đang nói bỗng ngưng, mắng xe khác nửa câu, rồi "nãy nói tới đâu rồi".'],
+    ['xe buýt|taxi|tàu', 'Trên xe, tàu: nói nhỏ vì quanh có người lạ, báo tới trạm, tiếng ồn át mất một chữ thì nói lại.'],
+    ['đường|đi bộ|phố', 'Ngoài đường: nói theo nhịp bước, bị xe cắt ngang, để ý thứ vừa thấy.'],
+    ['họp|văn phòng|công ty|đồng nghiệp|sếp', 'Chỗ làm: ngoài mặt nói như chuyện công việc, có người tới thì đổi giọng ngay giữa câu.'],
+    ['lớp|học|thư viện', 'Trong lớp, thư viện: rất khẽ, rất ngắn, có người nhìn thì nín, nén cười.'],
+    ['bệnh viện|hành lang', 'Bệnh viện: hạ giọng, câu nhẹ, đang chờ kết quả hay chờ ai thì để hở một chút.'],
+    ['bếp|nấu', 'Đang nấu: nói dở thì kêu lên vì nồi trào, nóng, rồi nói tiếp.'],
+    ['mưa|gió|lạnh|tuyết', 'Ngoài trời: nói to hơn tiếng mưa gió, xuýt xoa, tìm chỗ trú.'],
+    ['game|phim', 'Đang chơi, đang xem: lơ đãng, bỗng kêu lên với màn hình, rồi chữa thẹn.'],
+    ['giường|chăn|đêm|khuya', 'Đêm trên giường: chậm, khẽ, có khoảng lặng, nói những điều ban ngày không nói.'],
+    ['sóng yếu|thang máy|hầm', 'Sóng yếu: mất chữ, "alo? còn nghe không", nhắc lại câu vừa nói.'],
+    ['phim trường|hậu trường|sân khấu|trước trận|cánh gà', 'Tranh thủ gọi: nói nhanh, có người giục, để dở điều muốn nói nhất.']].map(([x, y]) => [new RegExp(`(?<!\\p{L})(?:${x})(?!\\p{L})`, 'u'), y]);
+  function HOWNOW(t, state) {
+    const st = String(state || '').normalize('NFC').toLowerCase(), l = st ? LIVE.filter(x => x[0].test(st)).slice(0, 2).map(x => x[1]) : [], n = (call && call.told) || 0;
+    if (!st) return '- Gọi lén thì được ghi [thì thầm], buồn ngủ thì [ngái ngủ], mệt thì [thở dài]: đúng hoàn cảnh mới ghi. Hoàn cảnh nào cũng phải giữ tính cách: cùng buồn ngủ, người lạnh thì càng cụt, người bám dính thì càng nhõng nhẽo.';
+    return `${l.length ? `${l.join(' ')} Mỗi lượt chỉ dùng một nét, đổi nét khác lượt trước, có lượt không cần.` : ''}${n > 2 && n % 6 === 4 ? ' Lượt này có thể có một chuyện nhỏ xảy ra ở chỗ đó, đúng mức đời thường.' : ''}`.trim();
+  }
   /* Mỗi cuộc gọi là một hoàn cảnh khác nhau, lấy từ truyện và prompt, không lặp cuộc trước */
   function STATEASK(t) {
     const now = call && call.tid === t.id ? call.state || '' : '', old = arr(t.states).slice(-6), n = t.name;
-    if (now && call.said) return `voice_state đang là "${now}": giữ nguyên, hoặc chuyển tự nhiên theo diễn biến cuộc gọi (hết giận thì dịu, vừa ra chỗ yên hơn...).`;
-    return `voice_state: ${n} đang ở hoàn cảnh nào và tâm trạng gì ngay lúc này, viết "hoàn cảnh, tâm trạng", vài chữ tiếng Việt. Chọn theo thứ tự: cảnh gần nhất trong truyện; nghề, lịch, thói quen, sở thích trong System instructions; now_local là thứ mấy, mấy giờ; điều vừa nhắn cho nhau. Không có manh mối thì chọn một việc đời thường hợp với ${n}.
-  Gợi ý hoàn cảnh: đang ăn khuya, lái xe, đi bộ về, nấu ăn, trong phòng họp, giữa giờ học, ở quán ồn, trú mưa, ngoài trời lạnh, vừa tắm xong, tăng ca, chơi game, nằm trên giường, ngoài ban công, vừa tập xong, hơi say, sóng yếu, trước trận, trốn ra gọi lén.
-  Gợi ý tâm trạng: nhớ, hồi hộp, vui, trêu, dỗi, ghen, lo, giận, buồn, mệt, có lỗi, bình thản, nghiêm túc, dịu dàng, xa cách.
+    if (now && call.said) return `voice_state đang là "${now}": giữ nguyên, hoặc chuyển tự nhiên theo diễn biến cuộc gọi (hết giận thì dịu, vừa ra chỗ yên hơn...).\n${HOWNOW(t, now)}`;
+    return `voice_state: ${n} đang ở hoàn cảnh nào và tâm trạng gì ngay lúc này, viết "nơi chốn, thân thể nếu có gì khác thường, tâm trạng", vài chữ tiếng Việt, ví dụ "trong lớp học, gọi lén, hồi hộp". Chọn theo thứ tự: cảnh gần nhất trong truyện; nghề, lịch, thói quen, sở thích trong System instructions; now_local là thứ mấy, mấy giờ; điều vừa nhắn cho nhau. Không có manh mối thì chọn một việc đời thường hợp với ${n}.
+  Chỉ chọn nơi có thật trong thời đại và thế giới của truyện. Gợi ý nơi chốn: quán cà phê, quán nhậu, quán bar, siêu thị, chợ đêm, ngoài đường, lái xe, xe buýt, tàu điện, sân bay, văn phòng, phòng họp, lớp học, thư viện, bệnh viện, nấu ăn trong bếp, dọn nhà, vừa tắm xong, chơi game, nằm trên giường, ban công, sân thượng, công viên, bờ biển, trú mưa, phim trường, hậu trường, thang máy sóng yếu; truyện cổ trang thì thư phòng, doanh trại, khách điếm.
+  Gợi ý thân thể: buồn ngủ, mệt rã, thức trắng, gọi lén, hơi say, vừa chạy xong, đang ăn, lạnh run, vừa khóc, đang đau.
+  Gợi ý tâm trạng: nhớ, hồi hộp, vui, trêu, dỗi, tủi thân, ghen, lo, giận, buồn, có lỗi, nghi ngờ, bình thản, nghiêm túc, dịu dàng, xa cách.
   Ngủ dậy và ốm chỉ dùng khi đúng giờ ngủ của ${n} hoặc truyện có nói.${old.length ? ` Các cuộc trước đã là: ${old.join('; ')}. Lần này phải khác.` : ''}
-- Hoàn cảnh phải lộ ra trong lời nói và cách nói, không kể ra: lái xe thì đang nói bỗng ngưng rồi nói tiếp, chỗ ồn thì hỏi lại, họp thì nói gọn, ăn thì nói dở câu, sóng yếu thì hỏi còn nghe không. Chỉ thoáng qua một hai chỗ, không lặp.`;
+- Hoàn cảnh phải lộ ra trong lời nói và cách nói, không kể ra: lái xe thì đang nói bỗng ngưng rồi nói tiếp, chỗ ồn thì hỏi lại, họp thì nói gọn, ăn thì nói dở câu, sóng yếu thì hỏi còn nghe không. Chỉ thoáng qua một hai chỗ, không lặp.
+${HOWNOW(t, '')}`;
   }
   function callWay(t) {
     const w = wayOf(t), n = t.name, how = { chatty: `${n} nói nhiều, dồn dập: messages 3 đến 6 câu nối liền, tự nhảy ý, tự hỏi tự đáp, chưa đợi user trả lời đã nói tiếp. if_silent 2 đến 3 mục, after_sec 1 đến 3.`, quiet: `${n} ít lời: messages 1 đến 2 câu rất ngắn, chịu được khoảng lặng, để user nói. if_silent 0 đến 1 mục, after_sec 9 đến 15.`, normal: `messages 1 đến 3 câu, nói rồi nhường lời. if_silent 1 mục, after_sec 6 đến 10.` };
@@ -554,7 +584,7 @@ Gọi điện: theo call_habit, ${t.name} có thể tự gọi cho user bằng i
   const brief = t => call.st === 'on' && call.okd && !!t.prof && (call.told || 0) % 10 !== 0;
   function callBrief(t) {
     const w = wayOf(t).talk, k = tongue(t), g = TONGUE[k], n = t.name, now = call.state;
-    return `${preTold(t) ? preTold(t) + '\n\n' : ''}${opened(t) ? opened(t) + '\n\n' : ''}${relay(t) ? `Lượt riêng của ${n}, không thuộc truyện trong chat này. ` : ''}Vẫn trong cuộc gọi, theo đúng các luật gọi điện ở trên${now ? `, hoàn cảnh: ${now}` : ''}. ${n} đáp ngay lời user vừa nói, ${w === 'chatty' ? '3 đến 5 câu' : w === 'quiet' ? '1 đến 2 câu ngắn' : '1 đến 3 câu'}, không lặp ý cũ.${g && k !== 'vi' ? ` Nói thuần ${g[1]}, mỗi câu kèm bản dịch tiếng Việt trong (...) ở cuối.` : ''} ${XHLINE(t)} Sắc giọng phản ứng theo đúng lời vừa nghe và lộ ra theo tính cách${t.traits ? ` (${t.traits.slice(0, 90)})` : ''}, đổi khi cảm xúc đổi, không để cả cuộc gọi một màu, cũng không diễn quá. Chỉ trả về JSON này, không thêm khóa khác:
+    return `${preTold(t) ? preTold(t) + '\n\n' : ''}${opened(t) ? opened(t) + '\n\n' : ''}${relay(t) ? `Lượt riêng của ${n}, không thuộc truyện trong chat này. ` : ''}Vẫn trong cuộc gọi, theo đúng các luật gọi điện ở trên${now ? `, hoàn cảnh: ${now}. ${HOWNOW(t, now)}`.replace(/[.\s]+$/, '') : ''}. ${n} đáp ngay lời user vừa nói, ${w === 'chatty' ? '3 đến 5 câu' : w === 'quiet' ? '1 đến 2 câu ngắn' : '1 đến 3 câu'}, không lặp ý cũ.${g && k !== 'vi' ? ` Nói thuần ${g[1]}, mỗi câu kèm bản dịch tiếng Việt trong (...) ở cuối.` : ''} ${XHLINE(t)} Sắc giọng phản ứng theo đúng lời vừa nghe và lộ ra theo tính cách${t.traits ? ` (${t.traits.slice(0, 90)})` : ''}, đổi khi cảm xúc đổi, không để cả cuộc gọi một màu, cũng không diễn quá. Chỉ trả về JSON này, không thêm khóa khác:
 \`\`\`json
 { "messages": [{ "type": "voice", "voice": { "transcript": "[sắc giọng] lời nói${g && k !== 'vi' ? ' (bản dịch)' : ''}", "tone_hint": "" } }], "next_open": { "ask": "", "any": "" }, "if_silent": [{ "after_sec": 8, "transcript": "" }] }
 \`\`\`
@@ -1232,7 +1262,10 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
     if (c.st === 'on' && t) { view = 'chat'; tid = t.id; if (isOpen()) render(true); else open(true); } else { drawBadge(); render('keep'); if (c.st === 'ring' && who !== 'me' && t) notify(t, [{ k: 'call', at: now }]); }
     if (who === 'char') toast(`${t.name} đã cúp máy`);
   }
+  let sceneSent = ''; function tellScene() { const c = call, st = c && c.st === 'on' && !c.mute ? c.state || '' : ''; if (st === sceneSent || !canSay()) return; sceneSent = st; send2('scene', { state: st }); }
+  setInterval(tellScene, 700);
   function drawCall(fresh) {
+    tellScene();
     const c = call; if (!c) { callEl.hidden = true; return; } const t = byId(c.tid); if (!t) { call = null; return; }
     if (fresh) {
       const b = (cls, ic, n, f) => h('button', { class: cls, onclick: f }, h('i', {}, ico(ic, 26)), n), stt = h('p', { class: 'stt', role: 'status' }), cap = h('div', { class: 'cap', 'aria-live': 'polite' }), far = !(t.path === path() || relay(t)) || !load('auto', true);

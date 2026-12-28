@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.51.0
+// @version      2.52.0
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -2602,55 +2602,87 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
     return { text, st, rest: rest.map(([p, q]) => [p / said, q]), w: ls.map(x => [...x.text].length + 3) };
   }
   /* Dáng giọng của từng người khi gọi điện, Tool Chat & Call rút từ System instructions rồi gửi sang.
-     pace: slow | fast, pitch: low | high, volume: soft | loud, state: mới ngủ dậy, ốm, say... */
-  /* Tình huống và tâm trạng lúc nghe máy. Lấy tối đa một tình huống và một tâm trạng, ghép lại thành sắc thái của cuộc gọi. Trừ lúc ngái ngủ và ốm, không cái nào đổi chất giọng. */
+     pace: slow | fast, pitch: low | high, volume: soft | loud, state: đang ở đâu, thân thể và tâm trạng ra sao */
+  /* ---------- Hoàn cảnh cuộc gọi ----------
+     state là câu tả ngắn do Tool Chat & Call gửi sang, kiểu "trốn trong nhà vệ sinh gọi lén, hồi hộp".
+     Tách làm ba lớp: thân thể (ngái ngủ, mệt, gọi lén, say...), nơi chốn (quán, xe, lớp học...), tâm trạng. Mỗi lớp có vài cách diễn, câu khác nhau thì diễn khác nhau. */
+  const W0 = '(?<![\\p{L}])(?:', W1 = ')(?![\\p{L}])', sc = (rx, sp, vol, en, vi, more = {}) => ({ rx: new RegExp(W0 + rx + W1, 'u'), sp, vol, en, vi, ...more });
+  const BODY = [
+    sc('gọi lén|lén (?:gọi|lút|ra|vào|trốn|nghe)|trốn (?:ra|vào|trong|gọi|mẹ|bố|sếp|vợ|chồng|cả)|đang trốn|nói (?:lén|thầm)|thì thầm|lén lút|giấu (?:gia đình|bố|mẹ|mọi người|cả nhà)|sợ (?:ai |người khác |bị )?nghe(?: thấy)?|sợ bị (?:bắt gặp|phát hiện)|cả nhà (?:đang |đã )?ngủ|bên cạnh có người|vụng trộm', 1.02, .8,
+      ['whispering, hand over the phone, listening for footsteps', 'hushed whisper, quick and nervous, glancing around', 'whispering close, swallowing the ends of words so nobody hears'], ['thì thầm, che điện thoại, vừa nói vừa canh chừng', 'nói thầm, gấp, sợ có người nghe'], { id: 'hush' }),
+    sc('buồn ngủ|ngái ngủ|ngủ gật|ngủ gà|ngủ dậy|(?:vừa|mới) (?:tỉnh|dậy|ngủ)|nửa tỉnh|bị gọi dậy|bị đánh thức|chưa tỉnh|díp mắt|sắp ngủ|lơ mơ|thiu thiu', .92, .86,
+      ['half asleep, mumbling, words running together, slow to react', 'drowsy, thick tongue, sentences sinking at the end', 'barely awake, slurring softly, long lazy vowels'], ['ngái ngủ, lầm bầm, chữ dính vào nhau, phản ứng chậm', 'buồn ngủ, giọng lè nhè, cuối câu chìm dần'], { id: 'sleepy' }),
+    sc('mệt(?: mỏi| nhoài| lả| rã)?|kiệt sức|rã rời|uể oải|đuối(?: sức)?|thức trắng|thức (?:cả|suốt|khuya)|vắt kiệt|bơ phờ|oải', .93, .92,
+      ['worn out, slow, sighing between phrases', 'tired to the bone, energy gone, still trying to sound normal', 'exhausted, breath leaking out, letting sentences drop'], ['mệt rã, nói chậm và nặng, thở ra giữa câu', 'kiệt sức mà vẫn cố nói cho bình thường'], { id: 'tired' }),
+    sc('ốm|bệnh rồi|bị bệnh|cảm (?:lạnh|cúm|nắng)|bị cảm|phát sốt|đang sốt|sốt (?:cao|nhẹ|li bì)|viêm họng|đau họng|mất giọng|ho (?:khan|sù sụ)|nghẹt mũi', .94, .88, ['sick, weak and stuffy, stopping to breathe', 'feverish, faint, speaking with effort'], ['đang ốm, yếu, nghẹt mũi, phải dừng lấy hơi'], { id: 'sick' }),
+    sc('đau (?:bụng|đầu|dạ dày|lưng|chân|tay)|bị thương|vết thương|đang đau|nén đau|băng bó|chảy máu', .95, .95, ['in pain, jaw tight, pretending it is nothing', 'hurting, breath catching mid-sentence'], ['đang đau, cắn răng, làm như không sao'], { id: 'hurt' }),
+    sc('ngà ngà|men rượu|uống rượu|uống say|nhậu say|chuếnh choáng|hơi say|say (?:rượu|xỉn|khướt|mèm|bí tỉ)|đang say|có hơi men', .93, 1.02, ['tipsy, loose and slurred, too honest', 'drunk and warm, words sliding, giggling at nothing'], ['ngà ngà say, giọng lơi, chữ trượt vào nhau, thật thà quá mức'], { id: 'drunk' }),
+    sc('thở (?:dốc|hổn hển)|hụt hơi|đang chạy|vừa chạy|chạy bộ|tập (?:gym|tạ|luyện|xong|thể dục)|vừa tập|phòng (?:gym|tập)|leo (?:cầu thang|núi)|vừa đánh nhau|(?:chơi|đá|đánh) (?:bóng|cầu)', 1.03, 1.03, ['out of breath, short phrases between breaths', 'still catching their breath, warm and quick'], ['thở dốc, nói từng cụm ngắn giữa hai nhịp thở'], { id: 'breath' }),
+    sc('lạnh (?:cóng|run|buốt|teo)|run vì lạnh|trời (?:rất |đang )?lạnh|rét|tuyết|ngoài trời lạnh|đứng trú,? lạnh', 1, 1, ['shivering from the cold, breath shaking', 'cold, teeth almost chattering, talking fast to keep warm'], ['lạnh run, hơi thở rung, nói nhanh cho đỡ rét'], { id: 'cold' }),
+    sc('đang ăn|vừa ăn|nhai|ăn (?:vặt|khuya|dở|mì|cơm|tối|trưa|sáng)|miệng còn', 1, 1, ['talking with food in the mouth, unbothered', 'between bites, pausing to chew'], ['vừa ăn vừa nói, có lúc ngừng để nhai'], { id: 'eat' }),
+    sc('vừa khóc|mới khóc|đang khóc|khóc (?:xong|một mình|thầm)|nghẹn|nức nở|rơm rớm|mắt đỏ', .94, .9, ['voice thick after crying, hiding it badly', 'swallowing tears, pausing to steady the voice'], ['giọng đặc vì vừa khóc, cố giấu mà không giấu được'], { id: 'wept' })];
+  /* bg: âm nền và độ to, fx: tiếng lẻ thỉnh thoảng nghe thấy phía sau */
   const PLACE = [
-    [/(?<!\p{L})(?:ngủ dậy|ngái ngủ|vừa dậy|mới dậy|buồn ngủ|nửa tỉnh|bị gọi dậy)(?!\p{L})/u, .94, .85, 'just woke up, voice slightly hoarse and soft, drowsy'],
-    [/(?<!\p{L})(?:ốm|bị bệnh|cảm lạnh|cảm cúm|sốt|viêm họng|đau họng)(?!\p{L})/u, .95, .88, 'sick, weak and slightly hoarse'],
-    [/(?<!\p{L})(?:đau (?:bụng|đầu|dạ dày)|bị thương|vết thương|đang đau|nén đau)(?!\p{L})/u, .96, .95, 'in pain, tight voice'],
-    [/(?<!\p{L})(?:ngà ngà|men rượu|uống rượu|chuếnh choáng|hơi say|say rượu|say xỉn|đang say)(?!\p{L})/u, .95, 1, 'tipsy, loose and warm'],
-    [/(?<!\p{L})(?:thở dốc|hụt hơi|đang chạy|vừa chạy|chạy bộ|tập (?:gym|luyện|xong)|leo cầu thang|vừa đánh nhau|chơi bóng)(?!\p{L})/u, 1.04, 1, 'slightly out of breath, still moving'],
-    [/(?<!\p{L})(?:đang ăn|vừa ăn|nhai|ăn vặt|uống nước|ăn khuya)(?!\p{L})/u, 1, 1, 'talking between bites, casual'],
-    [/(?<!\p{L})(?:lái xe|đang chạy xe|trên xe|kẹt xe|tay lái)(?!\p{L})/u, 1, 1.02, 'half focused on driving, casual'],
-    [/(?<!\p{L})(?:đi bộ|đi dạo|trên đường về|vừa đi vừa|xuống phố|đi siêu thị|mua đồ)(?!\p{L})/u, 1.02, 1.02, 'walking, relaxed'],
-    [/(?<!\p{L})(?:nấu ăn|trong bếp|rửa bát|dọn nhà|làm việc nhà|giặt đồ)(?!\p{L})/u, 1, 1.02, 'busy with hands, chatting casually'],
-    [/(?<!\p{L})(?:họp|lớp học|đang học|giờ học|giờ làm|thư viện|phòng làm việc|đồng nghiệp|sếp)(?!\p{L})/u, 1.03, .84, 'keeping it quiet and quick, careful not to be overheard'],
-    [/(?<!\p{L})(?:nói lén|nói thầm|thì thầm|trốn|lén gọi|sợ (?:ai|người khác|bị) nghe|cả nhà ngủ|bên cạnh có người)(?!\p{L})/u, 1, .74, 'hushed and secretive, holding back a smile'],
-    [/(?<!\p{L})(?:ồn|quán bar|quán ăn|quán nước|tiệc|đám đông|sân bay|nhà ga|công trường|gió to|ngoài phố)(?!\p{L})/u, 1.02, 1.12, 'raising the voice over background noise'],
-    [/(?<!\p{L})(?:mưa|trú mưa|ướt|dầm mưa)(?!\p{L})/u, 1, 1.05, 'speaking up over the rain, slight shiver'],
-    [/(?<!\p{L})(?:lạnh (?:cóng|run|buốt)|run vì lạnh|trời lạnh|tuyết|ngoài trời lạnh)(?!\p{L})/u, 1, 1, 'shivering from the cold, teeth chattering lightly'],
-    [/(?<!\p{L})(?:tắm|sấy tóc|vừa tắm xong|thay đồ)(?!\p{L})/u, .98, 1, 'relaxed and fresh, unhurried'],
-    [/(?<!\p{L})(?:đang bận|bận việc|làm dở|tăng ca|deadline|chạy việc|vội|gấp gáp)(?!\p{L})/u, 1.07, 1, 'hurried, half focused on something else'],
-    [/(?<!\p{L})(?:chơi game|xem phim|xem bóng|xem tivi)(?!\p{L})/u, 1.02, 1.02, 'distracted, reacting suddenly to something else'],
-    [/(?<!\p{L})(?:nằm (?:trên giường|dài|lười)|chăn|sắp ngủ|trước khi ngủ|đêm khuya|khuya rồi|giữa đêm)(?!\p{L})/u, .96, .88, 'late at night, gentle and intimate'],
-    [/(?<!\p{L})(?:sân thượng|ban công|ngắm|một mình|hút thuốc|bờ biển|bờ sông)(?!\p{L})/u, .96, .95, 'quiet and thoughtful'],
-    [/(?<!\p{L})(?:bệnh viện|phòng chờ|hành lang|đám tang|nghĩa trang)(?!\p{L})/u, .96, .88, 'subdued, gentle'],
-    [/(?<!\p{L})(?:sóng yếu|mất sóng|chập chờn|thang máy|tầng hầm)(?!\p{L})/u, 1, 1.05, 'speaking up over a bad line'],
-    [/(?<!\p{L})(?:diễn tập|sau sân khấu|sắp lên sân khấu|trước trận|sắp thi|sắp thi đấu|phỏng vấn)(?!\p{L})/u, 1.05, 1, 'nervous energy, trying to sound calm']];
+    sc('quán (?:cà phê|cafe|trà|nước)|cà phê|tiệm (?:cà phê|bánh|trà|net)|trà sữa', 1.01, 1.04, ['chatting in a cafe, a notch louder than usual', 'relaxed, leaning in to be heard over the chatter'], ['đang ở quán, nói to hơn thường ngày một chút'], { bg: { crowd: .45 }, fx: ['clink', 'dishes', 'pour'] }),
+    sc('quán (?:ăn|nhậu|lẩu|nướng|phở|cơm|ồn)|nhà hàng|căng tin|nhà ăn|tiệc|đám cưới|liên hoan|chỗ đông|đông người|đám đông|hội chợ|lễ hội|ồn(?: ào)?', 1.03, 1.12, ['raising the voice over a noisy room, asking again when unsure', 'loud and quick, one hand over the other ear'], ['nói to át tiếng ồn, thỉnh thoảng phải hỏi lại'], { bg: { crowd: .8 }, fx: ['dishes', 'clink'] }),
+    sc('quán bar|quán rượu|bar|pub|club|hộp đêm|vũ trường|karaoke|sòng bạc|buổi diễn|concert', 1.04, 1.16, ['half shouting over the noise, laughing it off', 'speaking up close to the phone, loud and loose'], ['gần như hét để át tiếng ồn xung quanh'], { bg: { crowd: 1 }, fx: ['clink', 'clap'] }),
+    sc('siêu thị|trung tâm thương mại|chợ(?: đêm)?|cửa hàng|tiệm (?:tạp hóa|quần áo|sách)|đi mua đồ|mua sắm|quầy thu ngân', 1.02, 1.04, ['distracted, looking at things while talking', 'casual, walking around, attention drifting'], ['vừa đi vừa ngó đồ, nói bâng quơ'], { bg: { crowd: .5 }, fx: ['coins', 'steps', 'paper'] }),
+    sc('sân bay|nhà ga|ga (?:tàu|xe)|bến (?:xe|tàu|cảng)|trạm xe|sắp lên máy bay|chờ (?:tàu|xe|chuyến)', 1.03, 1.08, ['speaking up in a busy station, one eye on the time', 'hurried, turning away from the crowd to be heard'], ['nói to giữa chỗ đông, vừa nói vừa canh giờ'], { bg: { crowd: .6 }, fx: ['steps', 'notify'] }),
+    sc('tàu điện(?: ngầm)?|metro|tàu hỏa|xe lửa|trên tàu|toa tàu', 1, .93, ['keeping it quiet among strangers, short sentences', 'swaying with the train, quiet and brief'], ['nói nhỏ vì quanh toàn người lạ, câu ngắn'], { bg: { train: .7, traffic: .25 }, alt: 1, fx: ['elevator'] }),
+    sc('xe buýt|xe (?:khách|đò)|taxi|ngồi (?:trên )?xe|ghế sau|xe công nghệ', 1, .96, ['quiet and casual, staring out the window', 'keeping it down because of the driver'], ['ngồi trên xe, nói vừa đủ nghe, nhìn ra cửa sổ'], { bg: { bus: .6, traffic: .3 }, alt: 1, fx: ['horn'] }),
+    sc('lái xe|đang chạy xe|(?:trên|trong) xe(?! buýt| khách| đò| lửa)|kẹt xe|tay lái|đèn đỏ|chạy xe máy|phóng xe', 1, 1.03, ['half focused on driving, stopping mid-sentence then picking it up', 'eyes on the road, answers coming a beat late'], ['vừa lái vừa nói, đang nói bỗng ngưng rồi nói tiếp'], { bg: { car: .6, traffic: .3 }, alt: 1, fx: ['horn', 'brake'] }),
+    sc('ngoài (?:đường|phố)|vỉa hè|ngã tư|xuống phố|đông xe|đi bộ|trên đường|vừa đi vừa|qua đường|công trường|hẻm|ngõ', 1.02, 1.06, ['walking outside, voice moving with each step', 'speaking up over the traffic, a little breezy'], ['vừa đi ngoài đường vừa nói, giọng nhún theo bước chân'], { bg: { traffic: .65 }, fx: ['horn', 'steps', 'dog'] }),
+    sc('họp|văn phòng|công ty|phòng làm việc|giờ làm|đồng nghiệp|sếp|tăng ca|deadline|chỗ làm|cơ quan', 1.03, .88, ['keeping it short and quiet so coworkers do not hear', 'quick and businesslike on the surface, softer underneath'], ['nói gọn, hạ nhỏ vì quanh có đồng nghiệp'], { bg: {}, fx: ['typing', 'page', 'typing'] }),
+    sc('lớp(?: học)?|trong lớp|giờ học|đang học|giảng đường|thư viện|tự học|phòng thi|(?:ở|trong|sân|cổng) trường', 1.02, .8, ['very quiet, quick, hiding the phone', 'speaking under the noise of the room, brief'], ['nói rất nhỏ, nhanh, giấu điện thoại'], { bg: {}, fx: ['page', 'write', 'paper'] }),
+    sc('bệnh viện|phòng (?:chờ|khám|bệnh|cấp cứu)|hành lang|đám tang|nhà tang lễ|nghĩa trang|nhà thờ|chùa', .96, .86, ['subdued, lowering the voice out of respect', 'quiet, careful with every word'], ['hạ thấp giọng, giữ ý từng chữ'], { bg: {}, fx: ['steps', 'elevator'] }),
+    sc('nấu (?:ăn|cơm|mì|canh)|trong bếp|nhà bếp|rửa bát|rửa chén|chiên|xào', 1.01, 1.03, ['busy cooking, talking over the stove, attention jumping', 'hands full, chatting casually, breaking off to check the pan'], ['vừa nấu vừa nói, có lúc ngưng để ngó nồi'], { bg: {}, fx: ['fry', 'chop', 'dishes', 'boil'] }),
+    sc('dọn (?:nhà|dẹp|hàng|phòng|đồ)|giặt đồ|làm việc nhà|đóng cửa tiệm|xếp đồ|soạn đồ', 1.01, 1.02, ['doing chores while talking, slightly breathless', 'casual, moving around, voice coming and going'], ['vừa làm việc nhà vừa nói, giọng lúc gần lúc xa'], { bg: {}, fx: ['rattle', 'cloth', 'steps'] }),
+    sc('nhà (?:vệ sinh|tắm)|toilet|(?:đang|vừa) tắm|tắm (?:dở|xong)|bồn tắm|sấy tóc|thay đồ', .99, .98, ['a little caught off guard, voice bouncing off tiles', 'fresh out of the shower, unhurried, drying off'], ['nói trong phòng tắm, hơi bị bất ngờ'], { bg: {}, fx: ['drip', 'cloth'] }),
+    sc('chơi game|xem (?:phim|bóng|tivi|đá)|livestream|phòng máy', 1.03, 1.03, ['distracted, half the attention on the screen, reacting suddenly', 'answering late, then all at once'], ['nửa để ý màn hình, đang nói bỗng giật mình'], { bg: {}, fx: ['typing', 'switch'] }),
+    sc('trên giường|trong chăn|nằm (?:dài|lười|nghiêng|cạnh)|chăn|trước khi ngủ|mất ngủ|đêm khuya|khuya(?: rồi| khoắt)?|giữa đêm|nửa đêm|ký túc xá', .96, .88, ['late at night, unhurried, talking to one person only', 'lying down, soft and slow, long quiet gaps'], ['đang nằm, nói khẽ và chậm, chỉ nói cho một người nghe'], { bg: { crickets: .16 }, fx: ['cloth', 'bed'] }),
+    sc('mưa|dầm mưa|trú mưa|ướt (?:sũng|mưa|hết)', 1, 1.06, ['speaking up over the rain, slightly shivering', 'sheltering from the rain, close to the phone'], ['nói to hơn tiếng mưa, hơi run'], { bg: { rain: .7 }, fx: ['thunder', 'drip'] }),
+    sc('sân thượng|ban công|hút thuốc|gió (?:to|lớn|lộng|thổi)|trên núi|đỉnh núi', .97, .98, ['outside in the wind, thoughtful, taking pauses', 'staring into the distance, unhurried'], ['đứng ngoài gió, nói thong thả, có khoảng lặng'], { bg: { wind: .5 }, fx: ['lighter'] }),
+    sc('bờ (?:biển|sông|hồ)|bãi biển|ngắm biển|trên (?:thuyền|biển|tàu biển)', .96, .98, ['calm by the water, slow, letting the silence sit', 'windblown and gentle, talking between waves'], ['đứng cạnh nước, nói chậm, để khoảng lặng trôi'], { bg: { sea: .65 }, fx: [] }),
+    sc('công viên|trong (?:vườn|rừng)|sân vườn|dắt chó|đi dạo|cắm trại|vùng quê|đồng quê', .98, 1, ['strolling, relaxed, breathing easily', 'open and light, noticing things around'], ['đang đi dạo, giọng thoải mái, nhẹ hơi'], { bg: { birds: .4 }, night: 'crickets', fx: ['grass', 'dog'] }),
+    sc('doanh trại|quân doanh|lều|đốt lửa|lửa trại|lò sưởi|thư phòng|tấu chương|cung điện|hoàng cung|trong (?:cung|phủ)|vương phủ|khách điếm|trà lâu', .98, .98, ['measured and composed, an undertone for one person', 'quiet authority, softening on certain words'], ['điềm tĩnh, từ tốn, có chỗ mềm đi'], { bg: { fire: .4 }, fx: ['page', 'pour'] }),
+    sc('phim trường|đoàn phim|trường quay|sau (?:sân khấu|cánh gà)|hậu trường|phòng (?:hóa trang|chờ diễn)|sắp (?:diễn|lên sân khấu|thi|thi đấu|vào trận)|trước trận|diễn tập|phỏng vấn', 1.04, .97, ['stealing a moment, nervous energy, trying to sound calm', 'quick, half listening for someone calling them back'], ['tranh thủ gọi, hồi hộp mà làm như bình tĩnh'], { bg: { crowd: .3 }, fx: ['steps', 'clap'] }),
+    sc('sóng (?:yếu|kém|chập chờn)|mất sóng|chập chờn|thang máy|tầng hầm|hầm xe', 1, 1.06, ['speaking up over a bad line, repeating a word', 'clipped and loud, unsure the other side can hear'], ['nói to vì sóng yếu, có chữ phải nhắc lại'], { bg: {}, fx: ['elevator'], bad: 1 }),
+    sc('bận(?! tâm| lòng)|làm dở|chạy việc|vội|gấp(?: gáp)?|trễ giờ|sắp muộn', 1.07, 1, ['hurried, half focused on something else', 'rushing, sentences bumping into each other'], ['đang vội, câu sau dồn lên câu trước'], { bg: {}, fx: ['steps'] })];
   const MOOD = [
-    [/(?<!\p{L})(?:vừa khóc|mới khóc|đang khóc|nghẹn|nức nở|rơm rớm)(?!\p{L})/u, .95, .9, 'voice thick after crying, holding it in'],
-    [/(?<!\p{L})(?:giận|cáu|bực|tức|nổi nóng|cãi nhau)(?!\p{L})/u, 1.04, 1.06, 'tense, irritated edge'],
-    [/(?<!\p{L})(?:ghen|khó chịu vì|chua)(?!\p{L})/u, 1, 1, 'jealous, pretending not to care'],
-    [/(?<!\p{L})(?:dỗi|hờn|giận lẫy)(?!\p{L})/u, .98, .95, 'sulking'],
-    [/(?<!\p{L})(?:lo|sốt ruột|đứng ngồi không yên|hoảng|sợ)(?!\p{L})/u, 1.05, 1, 'worried, words coming a little too fast'],
-    [/(?<!\p{L})(?:hồi hộp|căng thẳng|bối rối|ngại|ngượng|lúng túng|lần đầu gọi)(?!\p{L})/u, 1.02, .95, 'nervous and shy'],
-    [/(?<!\p{L})(?:nhớ|mong|chờ (?:mãi|cả|lâu)|đợi (?:mãi|cả|lâu))(?!\p{L})/u, .97, .95, 'longing, softening at the end'],
-    [/(?<!\p{L})(?:vui|phấn khích|hào hứng|ăn mừng|thắng|tin tốt|khoe)(?!\p{L})/u, 1.06, 1.06, 'excited, smiling, bright energy'],
-    [/(?<!\p{L})(?:trêu|đùa|cười|tinh nghịch|nghịch)(?!\p{L})/u, 1.02, 1, 'playful, a grin in the voice'],
-    [/(?<!\p{L})(?:buồn|trống rỗng|thất vọng|hụt hẫng|cô đơn)(?!\p{L})/u, .95, .92, 'sad, subdued'],
-    [/(?<!\p{L})(?:mệt|kiệt sức|đuối|rã rời|vừa tan làm)(?!\p{L})/u, .95, .93, 'tired, low energy'],
-    [/(?<!\p{L})(?:có lỗi|hối hận|xin lỗi|ăn năn|chột dạ|giấu)(?!\p{L})/u, .98, .94, 'guilty, sincere'],
-    [/(?<!\p{L})(?:bình thản|thư giãn|thong thả|nhàn|rảnh)(?!\p{L})/u, .98, 1, 'relaxed, easygoing'],
-    [/(?<!\p{L})(?:nghiêm túc|quyết tâm|dứt khoát|có chuyện quan trọng)(?!\p{L})/u, .98, 1.02, 'serious, steady and deliberate'],
-    [/(?<!\p{L})(?:dịu dàng|dỗ|an ủi|quan tâm|chiều)(?!\p{L})/u, .97, .95, 'tender, caring, reassuring'],
-    [/(?<!\p{L})(?:lạnh nhạt|xa cách|thờ ơ|chán)(?!\p{L})/u, .99, .98, 'distant, giving little away'],
-    [/(?<!\p{L})(?:khàn)(?!\p{L})/u, .97, .92, 'slightly hoarse'],
-    [/(?<!\p{L})(?:nói nhỏ)(?!\p{L})/u, 1, .8, 'speaking softly']];
+    sc('giận(?! lẫy| dỗi)|cáu|bực|tức|nổi nóng|cãi nhau', 1.04, 1.06, ['irritated, biting off the ends of words', 'angry and trying to keep it down'], ['đang bực, cắn cụt cuối câu']),
+    sc('ghen|khó chịu vì', 1, 1, ['jealous, pretending not to care, a beat too casual', 'jealous, voice tight under the joke'], ['ghen mà làm như không để tâm']),
+    sc('dỗi|hờn|giận lẫy|giận dỗi|tủi(?: thân)?|ấm ức', .98, .95, ['sulking, short answers, wanting to be coaxed', 'hurt and pouting, voice small'], ['đang dỗi, đáp cụt, chờ được dỗ']),
+    sc('lo(?: lắng| âu)?|sốt ruột|đứng ngồi không yên|hoảng(?: loạn| sợ)?|sợ(?! (?:ai|bị|người))|bất an', 1.05, 1, ['worried, words coming a little too fast', 'anxious, asking before the last answer is finished'], ['lo, nói hơi nhanh, chưa nghe hết đã hỏi']),
+    sc('hồi hộp|căng thẳng|bối rối|ngại|ngượng|lúng túng|xấu hổ|lần đầu gọi', 1.02, .95, ['nervous, starting over, a tiny laugh', 'shy, voice getting smaller at the end'], ['hồi hộp, nói rồi nói lại, cười ngượng']),
+    sc('nhớ|mong|chờ (?:mãi|cả|lâu)|đợi (?:mãi|cả|lâu)', .97, .95, ['missing them, softening at the end', 'longing, not wanting to hang up'], ['nhớ, cuối câu mềm đi']),
+    sc('vui(?: vẻ| sướng)?|phấn khích|hào hứng|ăn mừng|thắng|tin tốt|khoe|háo hức|hạnh phúc', 1.05, 1.05, ['genuinely happy, smiling, bright', 'excited, tripping over the words'], ['vui thật, vừa nói vừa cười']),
+    sc('trêu|đùa|tinh nghịch|nghịch|cợt', 1.02, 1, ['teasing, a grin in the voice', 'playful, dragging a word out to provoke'], ['trêu, có nụ cười trong giọng']),
+    sc('buồn(?! ngủ)|trống rỗng|thất vọng|hụt hẫng|cô đơn|cô độc|lạc lõng', .95, .92, ['sad, hiding it with small talk', 'quiet, pauses a little too long'], ['buồn mà giấu bằng chuyện vặt']),
+    sc('có lỗi|hối hận|xin lỗi|ăn năn|chột dạ|giấu chuyện|áy náy', .98, .94, ['guilty, choosing words carefully', 'sorry, hesitating before the hard part'], ['có lỗi, lựa từng chữ']),
+    sc('nghi ngờ|dò xét|dò hỏi', .98, .98, ['suspicious, slow, testing the answer'], ['nghi ngờ, chậm rãi dò câu trả lời']),
+    sc('nghiêm túc|quyết tâm|dứt khoát|có chuyện quan trọng', .98, 1.02, ['serious, steady, giving each phrase room'], ['nghiêm túc, nói chắc từng ý']),
+    sc('dịu dàng|dỗ|an ủi|quan tâm|chiều chuộng|cưng|làm nũng', .97, .95, ['tender, all attention on one person', 'soft and coaxing, in no hurry'], ['dịu dàng, dồn hết chú ý cho người nghe']),
+    sc('lạnh nhạt|xa cách|thờ ơ|chán(?: nản| chường)?|hờ hững', .99, .98, ['distant, giving little away, a slip of warmth'], ['xa cách, nói ít, lỡ lộ chút quan tâm']),
+    sc('bình thản|thư giãn|thong thả|nhàn|rảnh|thoải mái', .98, 1, ['relaxed, easygoing, no agenda'], ['thoải mái, nói chuyện không đầu không cuối'])];
+  const firstIn = (l, st, n = 1) => l.map(x => ({ x, at: st.search(x.rx) })).filter(y => y.at >= 0).sort((a, b) => a.at - b.at).slice(0, n).map(y => y.x);
+  function readScene(state) {
+    const st = String(state || '').normalize('NFC').toLowerCase().replace(/không (?:thể )?ngủ(?: được| nổi)?/g, 'mất ngủ').replace(/(?<!\p{L})(?:không|chưa|hết|đã hết|vừa rời|rời khỏi) (?:còn |bị )?[^,;.]*/gu, ' ').slice(0, 90); if (!st.trim()) return null;
+    const body = firstIn(BODY, st, 2), place = firstIn(PLACE, st), mood = firstIn(MOOD, st), rain = /(?<!\p{L})mưa/u.test(st), wind = /(?<!\p{L})(?:gió (?:to|lớn|lộng)|bão|tuyết)/u.test(st);
+    const bg = { ...(place[0]?.bg || {}) }, h = new Date().getHours(); if (place[0]?.night && (/đêm|tối|khuya/.test(st) || h >= 19 || h < 5)) { delete bg.birds; bg[place[0].night] = .4; } if (rain && !bg.rain) bg.rain = .45; if (wind && !bg.wind) bg.wind = .4; if (/im ắng|yên tĩnh|vắng/.test(st)) delete bg.crowd;
+    return { body, place, mood, bg, alt: !!place[0]?.alt, fx: place[0]?.fx || [], bad: !!place[0]?.bad, hush: body.some(x => x.id === 'hush') || /lớp|thư viện|giảng đường/.test(st), slow: body.some(x => /sleepy|tired|drunk|sick/.test(x.id)) };
+  }
   function wayOf(w) {
-    if (!w || typeof w !== 'object') return null; let sp = { slow: .95, fast: 1.08 }[w.pace] || 1, rate = w.mine ? { low: .965, high: 1.035 }[w.pitch] || 1 : 1, vol = { soft: .9, loud: 1.1 }[w.volume] || 1; const st = String(w.state || '').normalize('NFC').toLowerCase().slice(0, 80), hits = [PLACE.find(x => x[0].test(st)), MOOD.find(x => x[0].test(st))].filter(Boolean);
-const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace === 'fast' && 'speaking fast'].filter(Boolean).slice(0, 3).join(', '); for (const x of hits) { sp *= x[1]; vol *= x[2]; } sp = Math.min(1.14, Math.max(.88, sp)); vol = Math.min(1.2, Math.max(.7, vol));
+    if (!w || typeof w !== 'object') return null; let sp = { slow: .95, fast: 1.08 }[w.pace] || 1, rate = w.mine ? { low: .965, high: 1.035 }[w.pitch] || 1 : 1, vol = { soft: .9, loud: 1.1 }[w.volume] || 1; const s = readScene(w.state), hits = s ? [...s.body, ...s.place, ...s.mood] : [];
+    for (const x of hits) { sp *= x.sp; vol *= x.vol; } sp = Math.min(1.14, Math.max(.88, sp)); vol = Math.min(1.2, Math.max(.68, vol));
     /* phát nhanh chậm để đổi cao độ thì tốc độ nói bù lại cho khớp */
-    return cue || sp !== 1 ? { sp: Math.round(Math.min(1.4, Math.max(.7, sp / rate)) * 100) / 100, say: sp, rate, vol, cue, slow: w.pace === 'slow', fast: w.pace === 'fast' } : null;
+    return hits.length || w.pace === 'slow' || w.pace === 'fast' || sp !== 1 ? { sp: Math.round(Math.min(1.4, Math.max(.7, sp / rate)) * 100) / 100, say: sp, rate, vol, scene: s, slow: w.pace === 'slow' || !!s?.slow, fast: w.pace === 'fast' && !s?.slow } : null;
+  }
+  /* Lời dặn cho từng câu. Câu đã có cảm xúc riêng thì hoàn cảnh chỉ góp phần thân thể và nơi chốn, không đè tâm trạng cũ lên. */
+  function cueOf(way, text, lang) {
+    if (!way) return ''; const s = way.scene, own = [...text.matchAll(/\[([^\]]+)\]/g)].some(m => !SOUND.test(m[1]) && !/^(?:long-)?break$/.test(m[1])), vi = (lang === 'vi' || (!lang && rxViet.test(text))) && (cfg.viCue || 'vi') === 'vi', seed = stageHash(text), out = [];
+    const say = (x, k) => { const l = vi ? x.vi : x.en; return l[(seed + k) % l.length]; };
+    if (s) { s.body.slice(0, own ? 1 : 2).forEach((x, i) => out.push(say(x, i))); if (s.mood[0] && !own) out.push(say(s.mood[0], 1)); if (s.place[0] && out.length < 2 && !(own && seed % 2)) out.push(say(s.place[0], 2)); }
+    if (way.fast) out.push(vi ? 'nói nhanh' : 'speaking fast'); else if (way.slow && !s?.slow) out.push(vi ? 'thong thả' : 'unhurried'); return out.slice(0, 3).join(', ');
   }
   /* Nhanh chậm mà không đổi cao độ: cắt tiếng thành khung ngắn rồi ghép chồng ở chỗ khớp sóng nhất */
   function stretch(au, sp) {
@@ -2667,9 +2699,10 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
   /* Khi gọi: giữ đúng chất giọng đã chọn. Bỏ các lời dặn làm giọng trầm, khàn, đục; giữ cảm xúc, nhịp, hơi thở, tiếng cười */
   const TIMBRE = /(?<![a-z])(?:low(?:er|ered|ering)?|deep(?:er|ly)?|husky|hoarse(?:ly)?|rasp(?:y|ing)|gravelly|rough|muffled|whisper(?:s|ed|ing)?|breathy|velvety|murmur(?:ing)?|mumbl(?:ing|ed)|flat|monotone|dull|hollow|heavy|dark|barely (?:audible|above|a whisper)|under (?:his|her|the|their)? ?breath|close to the (?:mic|ear)|very close|pitch drop\w*|voice drop\w*|dropp(?:ing|ed)|drawl|nasal|congested|pressed|growl\w*|half awake|drowsy|pillow)(?![a-z])/i;
   const LIGHT = [[/whisper|breath|murmur|mumbl|close to the/i, 'quietly, just for you'], [/hoarse|husky|rasp|gravel|rough|congest/i, 'voice a little worn'], [/flat|monotone|dull|hollow/i, 'restrained'], [/low|deep|dropp?|heavy|dark/i, 'quieter and calmer'], [/drowsy|half awake/i, 'sleepy']];
-  const trueVoice = x => x.replace(/\[([^\]]+)\]\s*/g, (w, a) => { if (!TIMBRE.test(a)) return w; const l = [...new Set(a.split(/,\s*/).map(p => (TIMBRE.test(p) ? LIGHT.find(y => y[0].test(p))?.[1] : p)).filter(Boolean))]; return l.length ? `[${l.join(', ')}] ` : ''; });
-  const fluent = x => { let dots = 0; let kept = 0; return x.replace(/\[(?:long-)?break\]\s*/g, (w, i, a) => (!kept && /[^\s。！？!?.”"\]]\s*$/.test(a.slice(0, i)) && ++kept ? '[break] ' : '')).replace(/…+|\.{3,}/g, (w, i, a) => { const end = !/[\p{L}\p{N}]/u.test(a.slice(i + w.length).replace(/^\s*\[[^\]]*\]/, '').slice(0, 2)); return end || !dots++ ? '…' : /[\u3040-\u30ff\u4e00-\u9fff]/.test(a) ? '，' : ', '; }); };
-  const inWay = (u, way) => (way && way.cue ? { ...u, text: br(way.cue) + ' ' + u.text } : u);
+  const KEEPS = /whisper|murmur|mumbl|breath|half awake|drowsy|close to the/i;   // gọi lén, ngái ngủ thì những cách nói này là thật, giữ lại
+  const trueVoice = (x, sc) => x.replace(/\[([^\]]+)\]\s*/g, (w, a) => { if (!TIMBRE.test(a) || (sc && (sc.hush || sc.slow) && KEEPS.test(a))) return w; const l = [...new Set(a.split(/,\s*/).map(p => (TIMBRE.test(p) ? LIGHT.find(y => y[0].test(p))?.[1] : p)).filter(Boolean))]; return l.length ? `[${l.join(', ')}] ` : ''; });
+  const fluent = (x, sc) => { const more = sc && (sc.slow || sc.hush) ? 1 : 0; let dots = -more; let kept = -more; return x.replace(/\[(?:long-)?break\]\s*/g, (w, i, a) => (kept < 1 && /[^\s。！？!?.”"\]]\s*$/.test(a.slice(0, i)) && (++kept, true) ? '[break] ' : '')).replace(/…+|\.{3,}/g, (w, i, a) => { const end = !/[\p{L}\p{N}]/u.test(a.slice(i + w.length).replace(/^\s*\[[^\]]*\]/, '').slice(0, 2)); return end || dots++ < 1 ? '…' : /[\u3040-\u30ff\u4e00-\u9fff]/.test(a) ? '，' : ', '; }); };
+  const inWay = (u, way, lang) => { const c = cueOf(way, u.text, lang); return c ? { ...u, text: br(c) + ' ' + u.text } : u; };
   /* Chia lời thành đoạn và xin giọng luôn. Không cắt giữa câu nào. */
   async function inBits(text, lang, v, srv, fast, keep) {
     if (await haveClip(keyOf(text, lang, v.id, srv))) return voiceSrc(text, lang, v, srv, keep);
@@ -2683,7 +2716,7 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
       const g = gs[0], size = l => l.reduce((n, y) => n + y.text.length, 0), all = size(g), least = Math.max(/zh|ja|ko/.test(g[0].lang) ? 8 : 26, all * .3); let k = 1; while (k < g.length && size(g.slice(0, k)) < least) k++;
       if (k < g.length) gs.splice(0, 1, g.slice(0, k), g.slice(k));
     }
-    o.gs = gs; o.srv = way && native(v) ? way.sp : 1; const same = u => (q.tel ? { ...u, st: 0, rest: [], text: fluent(cfg.tone ? u.text : trueVoice(u.text)) } : u); o.us = gs.map(g => inWay(same(joinOut(g, v)), way)); o.clips = o.us.map((u, i) => chop && headFirst(u.text, gs[i][0].lang).length > 1 ? inBits(u.text, gs[i][0].lang, v, o.srv, urgent || i === 0, q.keep || !q.tel) : !isVN(v.id) && (q.tel || flows(u)) ? voiceSrc(u.text, gs[i][0].lang, v, o.srv, q.keep || !q.tel) : fishClip(u.text, gs[i][0].lang, v.id, urgent && i === 0, o.srv).then(buf => ({ buf }))); o.clips.forEach(p => p.catch(() => {})); return o;
+    o.gs = gs; o.srv = way && native(v) ? way.sp : 1; const same = u => (q.tel ? { ...u, st: 0, rest: [], text: fluent(cfg.tone ? u.text : trueVoice(u.text, way?.scene), way?.scene) } : u); o.us = gs.map(g => inWay(same(joinOut(g, v)), way, g[0].lang)); o.clips = o.us.map((u, i) => chop && headFirst(u.text, gs[i][0].lang).length > 1 ? inBits(u.text, gs[i][0].lang, v, o.srv, urgent || i === 0, q.keep || !q.tel) : !isVN(v.id) && (q.tel || flows(u)) ? voiceSrc(u.text, gs[i][0].lang, v, o.srv, q.keep || !q.tel) : fishClip(u.text, gs[i][0].lang, v.id, urgent && i === 0, o.srv).then(buf => ({ buf }))); o.clips.forEach(p => p.catch(() => {})); return o;
   }
   const plans = new Map(), one1 = (b, w) => (b.more ? [w.reduce((x, y) => x + y, 0)] : w);
   const lone = new Set();
@@ -2738,7 +2771,7 @@ const cue = [...hits.map(x => x[3]), w.pace === 'slow' && 'unhurried', w.pace ==
   heed('ggdoc:stop', () => { if (!Q && busy()) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.51.0');
+  D.documentElement.setAttribute('data-ggdoc', '2.52.0');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); } catch {}
