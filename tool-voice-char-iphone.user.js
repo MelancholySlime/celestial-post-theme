@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.65.0.1
+// @version      2.65.0.2
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, ElevenLabs, MiMo, Inworld, Cartesia, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -11,13 +11,17 @@
 // @grant        GM_setValue
 // @grant        GM_deleteValue
 // @grant        GM_registerMenuCommand
+// @grant        GM.getValue
+// @grant        GM.setValue
+// @grant        GM.listValues
+// @grant        GM.xmlHttpRequest
 // @updateURL    https://raw.githubusercontent.com/tnpanh/celestial-post-theme/main/tool-voice-char-iphone.user.js
 // @downloadURL  https://raw.githubusercontent.com/tnpanh/celestial-post-theme/main/tool-voice-char-iphone.user.js
 // @run-at       document-idle
 // @noframes
 // @inject-into  content
 // ==/UserScript==
-function start() {
+function start(GM_getValue, GM_setValue, GM_xmlhttpRequest) {
 (() => {
   'use strict';
   const D = document, W = window, HOST_ID = 'ggdoc-root';
@@ -3557,10 +3561,10 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
     if (q.id) { const o = planOut({ ...q, queued: true }, v, true); plans.set(q.id, o); if (q.tag && o.clips?.[0]) o.clips[0].then(() => D.dispatchEvent(new CustomEvent('ggdoc:state', { detail: JSON.stringify({ id: q.tag, st: 'ready' }) })), () => {}); while (plans.size > 12) plans.delete(plans.keys().next().value); return; }   // câu xếp hàng sau câu đang nói
     const keep = mood; mood = { ...mood }; try { planOut({ ...q, tel: true, keep: q.tag || true, items: (Array.isArray(q.items) ? q.items : []).slice(0, q.all ? 4 : 2) }, v, true); } catch {} mood = keep;
   });
-  heed('ggdoc:stop', () => { if (!Q && busy()) stop(); });
+  heed('ggdoc:stop', () => { if (!Q && (busy() || telNow)) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.65.0.1');
+  D.documentElement.setAttribute('data-ggdoc', '2.65.0.2');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); GM_registerMenuCommand('Đưa nút về chỗ cũ', () => { cfg.side = 'right'; cfg.y = .27; save('cfg', cfg); place(); orb.hidden = false; toast('Nút đang ở mép phải màn hình.'); }); } catch {}
@@ -3570,8 +3574,29 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
 (() => {
   const NAME = 'Tool Voice Char', ID = 'ggdoc-root';
   const tell = (m, soft) => { const d = document.createElement('div'), t = NAME + (soft ? ' chưa chạy đủ: ' : ' không chạy được: ') + m + '. Chụp màn hình này gửi người làm tool. Chạm để đóng.'; d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;z-index:2147483647;left:12px;right:12px;bottom:90px;padding:12px 14px;border-radius:14px;background:#2a2023;color:#ffe3e0;font:15px/1.45 system-ui,sans-serif;overflow-wrap:anywhere'; d.textContent = t; d.addEventListener('click', () => d.remove()); (document.body || document.documentElement).append(d); };
-  if (typeof GM_getValue !== 'function') setTimeout(() => tell('app chưa cho tool dùng bộ nhớ riêng, hãy đổi Inject to thành Content', true), 1500);
-  try { start(); } catch (e) { tell((e && e.message) || String(e)); console.error(NAME, e); return; }
-  const host = document.getElementById(ID); if (!host) { if (self === top) tell('không tạo được nút'); return; }
-  setInterval(() => { if (!host.isConnected && document.body) document.body.append(host); }, 3000);
+  const fn = f => typeof f === 'function', getV = typeof GM_getValue === 'function' ? GM_getValue : null, setV = typeof GM_setValue === 'function' ? GM_setValue : null, G = typeof GM === 'object' && GM ? GM : {};
+  const xhr = typeof GM_xmlhttpRequest === 'function' ? GM_xmlhttpRequest : fn(G.xmlHttpRequest) ? d => { const p = G.xmlHttpRequest(d); if (p && fn(p.catch)) p.catch(() => {}); return { abort: () => { try { p.abort(); } catch {} } }; } : undefined;
+  const run = (g, s) => {
+    try { start(g, s, xhr); } catch (e) { tell((e && e.message) || String(e)); console.error(NAME, e); return; }
+    const host = document.getElementById(ID); if (!host) { if (self === top) tell('không tạo được nút'); return; }
+    setInterval(() => { if (!host.isConnected && document.body) document.body.append(host); }, 3000);
+  };
+  /* App Userscripts chỉ có GM.getValue bất đồng bộ: nạp hết dữ liệu ra trước rồi mới chạy tool */
+  const store = async () => {
+    const box = new Map(), wrote = new Map(); let n = 0;
+    const pull = async () => { const at = ++n, ks = await G.listValues(), vs = await Promise.all(ks.map(k => G.getValue(k))); ks.forEach((k, i) => { if (!((wrote.get(k) || 0) >= at)) box.set(k, vs[i]); }); };
+    const set = (k, v) => { box.set(k, v); wrote.set(k, n); Promise.resolve(G.setValue(k, v)).catch(e => console.warn(NAME, 'chưa lưu được', k, e)); };
+    await pull();
+    /* Bản trước lưu nhờ trong bộ nhớ của trang: chuyển sang kho riêng, kho đã có thì giữ */
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith('ggdoc_') && !k.startsWith('ggdoc_keep_')) { const x = k.slice(6); if (!box.has(x)) set(x, localStorage.getItem(k)); } } catch {}
+    /* Quay lại từ tab Fish thì đọc lại, để thấy khóa hoặc giọng vừa lấy */
+    const back = () => { if (!document.hidden) pull().catch(() => {}); }; document.addEventListener('visibilitychange', back); window.addEventListener('pageshow', back);
+    return { get: k => box.get(k), set };
+  };
+  if (getV && setV) return run(getV, setV);
+  if (fn(G.getValue) && fn(G.setValue) && fn(G.listValues)) {
+    Promise.race([store(), new Promise((_, no) => setTimeout(() => no(new Error('kho riêng không trả lời')), 6000))]).then(b => run(b.get, b.set), e => { console.warn(NAME, e); run(); });
+    return;
+  }
+  run();
 })();

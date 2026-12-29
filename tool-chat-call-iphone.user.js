@@ -2,7 +2,7 @@
 // @name         Tool Chat & Call - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      3.22.1.1
+// @version      3.22.1.2
 // @description  Nhắn tin, gọi điện với char, char cũng tự nhắn cho bạn. Giao diện như ứng dụng nhắn tin, gọi điện và ghi âm nghe được khi có Tool Voice Char. Chạy trên Google AI Studio, không cần API
 // @match        https://aistudio.google.com/*
 // @grant        GM_getValue
@@ -15,11 +15,11 @@
 // @grant        GM_registerMenuCommand
 // ==/UserScript==
 function start() {
-/* Tool Chat & Call v3.22.1.1 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
-(() => {
+/* Tool Chat & Call v3.22.1.2 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
+return (() => {
 const main = PRE => {
   if (document.documentElement.hasAttribute('data-ggmsg-app')) return;
-  document.documentElement.setAttribute('data-ggmsg-app', '3.22.1.1');
+  document.documentElement.setAttribute('data-ggmsg-app', '3.22.1.2');
 
   /* ================= Lưu trữ ================= */
   const NS = 'ggmsg:';
@@ -1697,19 +1697,21 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
   tick(); setInterval(tick, 900); setInterval(() => { try { quick(); } catch (e) { console.warn('[Char nhắn trước]', e); } }, 120); document.addEventListener('visibilitychange', tick);
 };
 /* Extension phải nạp dữ liệu trước, vì chrome.storage đọc bất đồng bộ */
-if (typeof GM_getValue !== 'function' && typeof chrome === 'object' && chrome && chrome.storage && chrome.storage.local) chrome.storage.local.get(null).then(all => {
+if (typeof GM_getValue !== 'function' && typeof chrome === 'object' && chrome && chrome.storage && chrome.storage.local) return Promise.resolve(chrome.storage.local.get(null)).then(all => {
+  if (!all) return main(null);
   const pre = {}; for (const k in all) if (k.startsWith('ggmsg:')) pre[k.slice(6)] = all[k];
-  chrome.storage.onChanged.addListener((c, a) => { if (a === 'local') for (const k in c) if (k.startsWith('ggmsg:')) pre[k.slice(6)] = c[k].newValue; });
+  try { chrome.storage.onChanged.addListener((c, a) => { if (a === 'local') for (const k in c) if (k.startsWith('ggmsg:')) pre[k.slice(6)] = c[k].newValue; }); } catch {}
   main(pre);
-}); else main(null);
+});
+main(null);
 })();
 }
 /* Riêng bản iPhone/iPad: tool hỏng lúc khởi động thì hiện lý do, nút bị trang gỡ đi thì gắn lại */
 (() => {
   const NAME = 'Tool Chat & Call', ID = 'ggmsg-host';
   const tell = (m, soft) => { const d = document.createElement('div'), t = NAME + (soft ? ' chưa chạy đủ: ' : ' không chạy được: ') + m + '. Chụp màn hình này gửi người làm tool. Chạm để đóng.'; d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;z-index:2147483647;left:12px;right:12px;bottom:90px;padding:12px 14px;border-radius:14px;background:#2a2023;color:#ffe3e0;font:15px/1.45 system-ui,sans-serif;overflow-wrap:anywhere'; d.textContent = t; d.addEventListener('click', () => d.remove()); (document.body || document.documentElement).append(d); };
-  if (typeof GM_getValue !== 'function') setTimeout(() => tell('app chưa cho tool dùng bộ nhớ riêng, hãy đổi Inject to thành Content', true), 1500);
-  try { start(); } catch (e) { tell((e && e.message) || String(e)); console.error(NAME, e); return; }
-  const host = document.getElementById(ID); if (!host) { if (self === top) tell('không tạo được nút'); return; }
-  setInterval(() => { if (!host.isConnected && document.body) document.body.append(host); }, 3000);
+  const fail = e => { tell((e && e.message) || String(e)); console.error(NAME, e); };
+  const hold = () => { const host = document.getElementById(ID); if (!host) { if (self === top) tell('không tạo được nút'); return; } setInterval(() => { if (!host.isConnected && document.body) document.body.append(host); }, 3000); };
+  /* Có app nạp dữ liệu bất đồng bộ: đợi tool chạy xong rồi mới tìm nút */
+  try { const p = start(); if (p && typeof p.then === 'function') p.then(hold).catch(fail); else hold(); } catch (e) { fail(e); }
 })();
