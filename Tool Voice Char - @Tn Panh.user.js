@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.66.1
+// @version      2.66.2
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, ElevenLabs, MiMo, Inworld, Cartesia, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -1325,8 +1325,9 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   let using = 0, hot = 0; const lineA = [], lineB = []; let MOST = load('oneway', 0) ? 2 : 5, BACK = load('oneway', 0) ? 1 : 3;
   const nextUp = () => { while (using < MOST && lineA.length) { using++; hot++; lineA.shift()({ hot: 1 }); } while (using < (hot && MOST < 5 ? Math.min(BACK, hot + 1) : BACK) && lineB.length) { using++; lineB.shift()({ hot: 0 }); } }, promote = tag => { const i = lineB.findIndex(f => f.tag === tag); if (i >= 0) { lineA.push(lineB.splice(i, 1)[0]); nextUp(); } };
   const slot = (fast, tag) => new Promise(r => { r.tag = tag; (fast ? lineA : lineB).push(r); nextUp(); }), free = z => { using--; hot -= z.hot; nextUp(); };
-  let slowT = load('lat', { m: '', a: [] }); const jobAt = new Map();
-  const noteLat = ms => { if (slowT.m !== cfg.model) slowT = { m: cfg.model, a: [] }; slowT.a = [...slowT.a, Math.round(ms)].slice(-7); save('lat', slowT); watchLat(); };
+  let slowT = load('lat', { m: '', a: [] }); if (Date.now() - (slowT.t || 0) > 36e5) slowT = { m: '', a: [] };   // số đo cũ không nói được gì về lúc này
+  const jobAt = new Map();
+  const noteLat = ms => { if (slowT.m !== cfg.model) slowT = { m: cfg.model, a: [] }; slowT.a = [...slowT.a, Math.round(ms)].slice(-7); slowT.t = Date.now(); slowT.best = Math.min(slowT.best || 1e9, Math.round(ms)); save('lat', slowT); watchLat(); };
   /* Fish đang chậm (mỗi câu trên 20 giây): có khi do chính tool gửi nhiều câu cùng lúc mà Fish làm lần lượt từng câu.
      Lúc đó chuyển sang gửi từng câu một, câu bạn chạm được ưu tiên tuyệt đối. Nhanh lại được thì giữ kiểu này nửa ngày, không thì 40 phút sau thử lại kiểu cũ. */
   const WIDE = [load('oneway', 0) ? 2 : 5, load('oneway', 0) ? 1 : 3]; let lane = load('lane', { till: 0 });
@@ -1343,9 +1344,11 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   let jamErr = 0; function jamOn(solo) { save('lane', lane = { till: 0, jam: Date.now() + 216e5, solo }); slowT.a = slowT.a.slice(-2); }
   const liveCtl = new Set(), clearWay = keep => { for (const c of liveCtl) if (!keep.includes(c.k)) { c.off = true; c.kill?.(); } };
   const usual = () => { if (slowT.m !== cfg.model || !slowT.a.length) return 0; const a = [...slowT.a].sort((x, y) => x - y); return a[a.length >> 1]; };
+  /* Lâu hơn hẳn lúc nhanh nhất gần đây: Fish đang làm lần lượt từng câu, câu tạo sẵn đang chắn đường câu bạn chạm */
+  const crowded = () => cfg.model === FREE && (narrow() || (usual() > 5000 && usual() > (slowT.best || 1e9) * 1.6));
   let lastFish = null;                       // lần gọi gấp gần nhất: đợi tới lượt bao lâu, Fish làm bao lâu, bao nhiêu chữ
   let extraAt = 0, twins = 0; const begun = new Map(), soft = e => [0, 429.1].includes(e.code) || e.code >= 500;
-  const late1 = () => narrow() || usual() > 20000 ? Math.max(24000, usual() * (narrow() ? 1.7 : 1.35)) : usual() ? Math.min(12000, Math.max(3500, usual() * .5)) : 7000, late2 = () => late1() * 2.4, shed = l => l.forEach(c => { c.off = true; c.kill?.(); });
+  const late1 = () => narrow() || usual() > 20000 ? Math.max(24000, usual() * (narrow() ? 1.7 : 1.35)) : usual() ? Math.min(24000, Math.max(6000, usual() * 1.5)) : 9000, late2 = () => late1() * 2.4, shed = l => l.forEach(c => { c.off = true; c.kill?.(); });
   /* Bản trả tiền trả lời nhanh hơn hẳn. Chỉ dùng cho câu bạn đang ngồi đợi, và chỉ khi bạn bật. Cùng giọng, cùng model nên nghe không khác. */
   const PRO = 's3-pro'; let turboNo = 0; const turboNow = m => !!cfg.turbo && m === FREE && !!Q && state === 'load' && Date.now() > turboNo;
   const turboBad = e => { if (e.code === 402) { cfg.turbo = false; saveCfg(); toast('Tài khoản Fish hết số dư nên đã tắt phần gửi gấp. Tool dùng bản miễn phí như trước.', false, true); } else if (e.code !== -8) turboNo = Date.now() + 60000; };
@@ -1727,7 +1730,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
         // Nghe tiếp giữa một đoạn đã tạo: phát lại từ đúng câu đó, không gọi Fish lần nữa
         let u = old && i > old.i && i <= old.j && old.j <= end && old.v === v ? old : null; if (!u && i === at && at && !Q.grow) { u = await coverOf(ls, i, end); if (tk !== token) return; if (u) old = u; } if (!u && !Q.grow && !Q.live && usual() > 9000 && cfg.flow) { const w = await covered(ls, i, end); if (tk !== token) return; if (w) old = u = w; }
         u = u || await unitBest(ls, i, end); if (tk !== token) return; const whole = i === at && !Q.grow && narrow() && !!u.text && u.text.length < 420;
-        if (i === at && narrow() && useFish(v) && !isExt(v.id)) { const ks = u.text ? [keyOf(u.text, lang, v.id)] : headFirst(actOf(l, v).rich, lang).concat(pieces(actOf(l, v).rich)).map(p => keyOf(p, lang, v.id)); if (!(await haveClip(ks[0]))) { if (tk !== token) return; clearWay(ks); } }
+        if (i === at && crowded() && useFish(v) && !isExt(v.id)) { const ks = (u.text ? [u.text] : []).concat(headFirst(actOf(l, v).rich, lang), pieces(actOf(l, v).rich)).map(p => keyOf(p, lang, v.id)); if (!(await haveClip(ks[0]))) { if (tk !== token) return; clearWay(ks); } }
         if (i === at) Q.how = u.text && await haveClip(keyOf(u.text, lang, v?.id)) ? 'có sẵn' : 'tạo mới'; if (tk !== token) return;
         /* Vừa bấm nghe mà cả cụm chưa tạo sẵn: tạo riêng câu đầu để có tiếng ngay, phần sau tạo song song */
         const known = async x => !!x && (pipes.has(keyOf(x.text, lang, v.id)) || jobs.has(keyOf(x.text, lang, v.id)) || !!(await getClip(keyOf(x.text, lang, v.id))));
@@ -1916,7 +1919,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     const of = x => { if (!chains.has(x)) { const ls = linesOf(x); chains.set(x, { ls, us: cfg.follow ? chainOf(ls, ls.length - 1) : ls.map((_, k) => unitOf(ls, k, k)) }); } return chains.get(x); };
     const add = (x, u) => { if (!u || had.has(u)) return; had.add(u); todo.push([of(x).ls, u]); };
     for (const x of seen) add(x.t, of(x.t).us.find(u => x.i >= u.i && x.i <= u.j));
-    if (!todo.length) add(t, of(t).us[0]); if (!all) todo.splice(1); else if (narrow()) todo.splice(5);
+    if (!todo.length) add(t, of(t).us[0]); if (!all) todo.splice(1); else if (crowded()) todo.splice(5);
     else { const { us } = of(t), at = Math.max(0, us.findIndex(u => had.has(u))); for (const u of [...us.slice(at), ...us.slice(0, at).reverse()].slice(0, 24)) add(t, u);
       if ((day.c || 0) < 400) { const ts = turns().filter(x => !isUser(x)), n = ts.indexOf(t); if (ts[n - 1]) of(ts[n - 1]).us.slice(-4).reverse().forEach(u => add(ts[n - 1], u)); if (ts[n + 1]) of(ts[n + 1]).us.slice(0, 4).forEach(u => add(ts[n + 1], u)); } }
     try {
@@ -1926,7 +1929,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
         if (!canFlow() && !u.text) ts.splice(0, ts.length, ...headFirst(actOf(ls[u.i], u.v).rich, u.lang));
         for (const y of ts) { const k = keyOf(y, u.lang, u.v.id); if (await haveClip(k)) continue; if (!on()) { miss = true; return; } try { if (!n && x && canFlow() && pipeOk(u.v) && flows(x)) { await voiceSrc(y, u.lang, u.v, 1, true); const p = pipes.get(k); for (let z = 0; p && !p.done && z < 200; z++) await new Promise(q => setTimeout(q, 150)); } else { if (!n) setTimeout(() => on() && promote(k), 60); await fishClip(y, u.lang, u.v.id, false); } } catch { miss = true; return; } }
       } };
-      await Promise.all(Array.from({ length: Math.max(1, BACK) }, run1));
+      await Promise.all(Array.from({ length: crowded() ? 1 : Math.max(1, BACK) }, run1));
     } finally { if (me === fillGen && miss) { fillT = null; fillKey = ''; } }
   }
   const rich = () => cfg.pre && key && !fishCut() && cfg.model === FREE && cfg.flow && cfg.follow && !cfg.tale && !D.hidden && Date.now() >= fishRest && Date.now() - heard < 864e5 && Date.now() - talkAt > 15000 && !(usage()[dayOf()]?.lim || []).length;
@@ -3635,7 +3638,7 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
   heed('ggdoc:stop', () => { if (!Q && busy()) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.66.1');
+  D.documentElement.setAttribute('data-ggdoc', '2.66.2');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); } catch {}
