@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.68.1
+// @version      2.69.0
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Đức, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, ElevenLabs, MiMo, Inworld, Cartesia, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -629,7 +629,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   const KIND = [['jeal', /jealous|possessive|sulking/], ['anger', /hateful|annoyed|angry|anger|threat|impatient|clenched/], ['love', /caring|flirtatious|passionate|tender|loving|warm, reassuring|coaxing|longing|seductive/], ['shy', /shy|awkward|hesitant|tentative|pretending/], ['fear', /restless|frightened|worried/], ['sad', /reproachful|despairing|regret|wounded|sad|crying|tears|fragile|resigned|bitter|guilty/], ['joy', /grateful|content, satisfied|admiring|hopeful|delighted|teasing|relieved|proud|smiling/]];
   const TEX = [['low, deep voice', /giọng[^.\n]{0,25}trầm|trầm khàn|deep voice|low voice|voice[^.\n]{0,20}(?:deep|low)/iu], ['hoarse, husky voice', /khàn|husky|raspy|hoarse/iu], ['clear, bright voice', /trong trẻo|trong veo|clear voice|bright voice/iu], ['soft, light voice', /giọng[^.\n]{0,25}(?:mềm|nhẹ|ngọt)|soft voice|gentle voice/iu], ['speaking slowly', /nói chậm|chậm rãi|speaks slowly|drawl/iu], ['speaking fast', /nói nhanh|liến thoắng|speaks fast|talks fast/iu]];
   const RX_NAME = /^[\s#*\-•>|]*(?:Tên(?: nhân vật| đầy đủ| thật| gọi)?|Họ (?:và )?tên|Nhân vật(?: chính)?|Character(?: name)?|Full name|Name|\{\{char\}\})[\s*]*[:：=][\s*]*(.{1,80})$/iu;
-  const OURS = [/# THOẠI TIẾNG MẸ ĐẺ[\s\S]*?(?:Không giải thích về cách ghi này\.|$)/, /^\s*[+*-]\s*Nhân vật [^\n]*->[^\n]*/gm, /# ĐẠO DIỄN GIỌNG NÓI[\s\S]*?(?:Không giải thích (?:hay nhắc gì )?về (?:các|bộ) chỉ dẫn này[^\n]*|(?=\n# )|$)/, /# DIỄN GIỌNG[\s\S]*?(?:Ví dụ: "\[hít[^\n]*|$)/, /\[(?:kho )?giọng\s*[:|][^\]]*\]/gi, /Các dòng \[giọng[^\n]*/g];
+  const OURS = [/# THOẠI TIẾNG MẸ ĐẺ[\s\S]*?(?:Không giải thích về cách ghi này\.|$)/, /^\s*[+*-]\s*Nhân vật [^\n]*->[^\n]*/gm, /# ĐẠO DIỄN GIỌNG NÓI[\s\S]*?(?:Không giải thích (?:hay nhắc gì )?về (?:các|bộ) chỉ dẫn này[^\n]*|(?=\n# )|$)/, /# DIỄN GIỌNG[\s\S]*?(?:Ví dụ: "(?:\[@[^\]\n]*\] )?\[hít[^\n]*|$)/, /\[(?:kho )?giọng\s*[:|][^\]]*\]/gi, /Các dòng \[giọng[^\n]*/g];
   const cutUser = t => { const o = []; let off = false; for (const x of t.split('\n')) { if (/^\s*(?:#|\*\*|\[|<|【)/.test(x)) off = /(?:^|[^\p{L}])(?:\{\{user\}\}|user|người dùng|người chơi)(?![\p{L}])/iu.test(x) && !/\{\{char\}\}|char|quan hệ|với/iu.test(x); if (!off) o.push(x); } return o.join('\n'); };
   function readType(t) {
     const sc = {}, tex = []; let boost = 0;
@@ -779,6 +779,23 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   const recOf = n => { const x = ORIG.get(n); return x && x.s === n.nodeValue ? x : null; };
   const textOf = n => recOf(n)?.o ?? n.nodeValue;
   const shownAt = (n, i) => { const x = recOf(n); if (!x) return Math.min(i, n.nodeValue.length); let d = 0; for (const [a, b] of x.cuts) if (i > a) d += Math.min(i, b) - a; return Math.min(i - d, n.nodeValue.length); };
+  /* Thẻ tên ẩn [@Lý Hàn] hoặc [@Quản gia, nam] do AI ghi đầu câu thoại: nhớ lại ai nói, rồi thay bằng khoảng trắng cùng độ dài
+     để mọi phần khác của tool không đọc thẻ thành tiếng và vị trí chữ không bị lệch */
+  const RX_WHO = /[\[［【]\s*[@＠]\s*([^\[\]［］【】\n"“”]{1,60}?)\s*[\]］】]/g;
+  const maskWho = b => { b.who = []; if (/[@＠]/.test(b.str)) b.str = b.str.replace(RX_WHO, (m, t, at) => { b.who.push({ a: at, b: at + m.length, t }); return ' '.repeat(m.length); }); return b; };
+  const whoOf = (bs, i, l, from) => {
+    const b = bs[i], near = b.who.filter(w => w.a >= from && w.a < l.b).pop();
+    if (near) return near.b > l.a || !/[\p{L}\p{N}]/u.test(b.str.slice(near.b, l.a).replace(/\[[^\]]*\]/g, '')) ? near.t : '';
+    const p = !from && bs[i - 1]; return p && p.who.length && !p.str.trim() ? p.who[p.who.length - 1].t : '';
+  };
+  const whoSex = t => (/(?<!\p{L})(?:nữ|female|woman|girl)(?!\p{L})/iu.test(t) ? 'f' : /(?<!\p{L})(?:nam|male|man|boy)(?!\p{L})/iu.test(t) ? 'm' : '');
+  const whoName = t => tidy(t.split(/\s*[,，;；/|(（]\s*/)[0]);
+  /* Thẻ này là nhân vật nào trong danh sách giọng. "Mẹ của Lý Hàn" không phải Lý Hàn. */
+  function whoIs(t, vs) {
+    const n = norm(whoName(t)), named = vs.filter(v => v.names[0] !== ALL), is = x => named.find(v => v.names.some(y => norm(y) === x)); if (!n) return null; let v = is(n); if (v) return v;
+    const bare = n.replace(/^(?:tổng tài|thiếu gia|đại ca|tiểu thư|thư ký|trợ lý|quản lý|bác sĩ|giáo sư|cảnh sát|đội trưởng|thầy|cô|anh|chị|cậu|ông|bà|em|chú|bác)\s+/u, ''); if (bare !== n && (v = is(bare))) return v;
+    const w = n.split(/\s+/), l = named.filter(q => q.names.some(y => { const p = norm(y).split(/\s+/); return p.length > w.length && w.every(z => p.includes(z)); })); return l.length === 1 ? l[0] : null;
+  }
   function blocks(turn, SKIP) {
     const w = D.createTreeWalker(turn, NodeFilter.SHOW_TEXT, { acceptNode: n => (!textOf(n) || n.parentElement?.closest(SKIP)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
     const res = []; let cur = null, n;
@@ -787,7 +804,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
       if (!cur || cur.el !== el) { if (!textOf(n).trim()) continue; res.push(cur = { el, str: '', nodes: [] }); }
       const tx = textOf(n); cur.nodes.push({ n, at: cur.str.length, len: tx.length }); cur.str += tx;
     }
-    return res;
+    res.forEach(maskWho); return res;
   }
   function rangeOf(b, a, z) {
     const pos = (i, end) => { for (const x of b.nodes) { const e = x.at + x.len; if (i < e || (end && i === e)) return [x.n, shownAt(x.n, Math.max(0, i - x.at))]; } const l = b.nodes[b.nodes.length - 1]; return [l.n, l.n.nodeValue.length]; };
@@ -808,12 +825,12 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   const hintNow = () => { const h = new Set(voices().map(v => v.lang).filter(x => x === 'en' || x === 'fr' || x === 'de')); h.vi = voices().some(v => v.lang === 'vi'); return h; };
   const cueMem = new WeakMap();
   function hideCues(turn) {
-    const hs = [...hintNow()].join(), now = hs + turn.textContent; if (cueMem.get(turn) === now) return; hideCues1(turn); cueMem.set(turn, hs + turn.textContent);
+    const hs = [...hintNow()].join() + (cfg.hide ? 1 : 0), now = hs + turn.textContent; if (cueMem.get(turn) === now) return; hideCues1(turn); cueMem.set(turn, hs + turn.textContent);
   }
   function hideCues1(turn) {
     if (!/[\[［【]/.test(turn.textContent)) return; const hint = hintNow();
     for (const b of blocks(turn, SKIP)) {
-      if (!/[\[［【]/.test(b.str)) continue; const cuts = cueSpans(b, findLines(b.str, hint)).map(([x, y]) => [x, y + b.str.slice(y).match(/^[ \u00a0]*/)[0].length]); if (!cuts.length) continue;
+      if (!b.who.length && !(cfg.hide && /[\[［【]/.test(b.str))) continue; const cuts = []; for (const [x, y] of [...b.who.map(w => [w.a, w.b]), ...(cfg.hide ? cueSpans(b, findLines(b.str, hint)) : [])].sort((p, q) => p[0] - q[0])) { const z = y + b.str.slice(y).match(/^[ \u00a0]*/)[0].length, l = cuts[cuts.length - 1]; if (l && x <= l[1]) l[1] = Math.max(l[1], z); else cuts.push([x, z]); } if (!cuts.length) continue;
       for (const x of b.nodes) {
         const c = cuts.map(([p, q]) => [Math.max(0, p - x.at), Math.min(x.len, q - x.at)]).filter(([p, q]) => q > p); if (!c.length) continue;
         const o = textOf(x.n); let t = '', p = 0; for (const [u, v] of c) { t += o.slice(p, u); p = v; } t += o.slice(p); if (recOf(x.n)?.s === t) continue;
@@ -826,7 +843,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   // Danh sách câu thoại của một lượt, có nhớ tạm để chat dài không bị nặng
   const PRON = /^(?:anh|cô|hắn|nó|cậu|chị|ông|bà|gã|y|nàng|chàng|em|người|ai|giọng|chẳng|rồi|sau|lúc|khi|nghe|không|vừa|và|nhưng)$/iu, TOLD = '(?:\\p{L}+ ){0,2}(?:nói|hỏi|đáp|trả lời|gọi|kêu|bảo|quát|hét|thì thầm|lẩm bẩm|reo|cười|gắt|gằn)(?!\\p{L})';
   const TOLD_AF = new RegExp('^[\\s,.–—-]*((?:\\p{Lu}\\p{L}*\\s){1,4}|[Tt]ôi )' + TOLD, 'u'), TOLD_BF = new RegExp('(?:^|[.!?…]\\s*)((?:\\p{Lu}\\p{L}*\\s){1,4}|[Tt]ôi )' + TOLD + '[^.!?…]*[:：,]\\s*$', 'u'), TAG_BF = /(?:^|[.!?…]\s*)((?:\p{Lu}\p{L}*\s?){1,4})[:：]\s*$/u;
-  function stranger(l) { const m = plain(l.before).match(TAG_BF) || plain(l.before).match(TOLD_BF) || plain(l.after).match(TOLD_AF); if (!m) return false; const w = norm(m[1]); return !PRON.test(w) && !voices().some(v => v.names.some(n => nameRx(n).test(w))); }
+  function stranger(l) { if (l.who) return !whoIs(l.who, voices()); const m = plain(l.before).match(TAG_BF) || plain(l.before).match(TOLD_BF) || plain(l.after).match(TOLD_AF); if (!m) return false; const w = norm(m[1]); return !PRON.test(w) && !voices().some(v => v.names.some(n => nameRx(n).test(w))); }
   function linesOf(turn) {
     const hint = hintNow(), sig = [...hint].sort().join() + (hint.vi ? 'vi' + voices().map(v => v.names.join() + v.lang).join(';') : '') + '|' + turn.textContent, c = cache.get(turn);
     if (c && c.sig === sig && c.lines.every(l => l.node.isConnected)) return c.lines;
@@ -836,9 +853,9 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
       // Lời dẫn: phần trước câu thoại trong cùng đoạn; quá ngắn thì lùi lên đoạn kể gần nhất
       let nar = n ? plain(b.str.slice(fs[n - 1].b, l.a)) : ''; if (nar.trim().length < 12) nar = plain(b.str.slice(0, l.a)); for (let k = i - 1; nar.trim().length < 12 && k >= 0 && k >= i - 3; k--) nar = plain(bs[k].str) + ' ' + nar;
       const stop = fs[n + 1]?.a ?? b.str.length; nar = nar.split(/(?<=[.!?…])\s+/).slice(-2).join(' ').slice(-220);
-      lines.push({ ...l, bi: i, nar, turn, before: b.str.slice(0, l.a), after: b.str.slice(l.b, stop).replace(/(?:^|[.!?…]\s*)[^.!?…]*[:：]\s*$/, ''), prev: i ? bs[i - 1].str : '', tr: ((b.str.slice(l.b, stop).match(/^[\s"”’»:–—-]*[（(]([^）)]{2,300})/) || (n === fs.length - 1 && !b.str.slice(l.b).trim() && bs[i + 1]?.str.match(/^\s*[（(]([^）)]{2,300})/)) || b.str.slice(l.a, l.b).match(/[（(]([^）)]{2,300})/) || [])[1] || ''), node: b.nodes[0].n, dims: dimsOf(b, l), range: rangeOf(b, l.a, l.b) }); } }); }
+      lines.push({ ...l, who: whoOf(bs, i, l, n ? fs[n - 1].b : 0), bi: i, nar, turn, before: b.str.slice(0, l.a), after: b.str.slice(l.b, stop).replace(/(?:^|[.!?…]\s*)[^.!?…]*[:：]\s*$/, ''), prev: i ? bs[i - 1].str : '', tr: ((b.str.slice(l.b, stop).match(/^[\s"”’»:–—-]*[（(]([^）)]{2,300})/) || (n === fs.length - 1 && !b.str.slice(l.b).trim() && bs[i + 1]?.str.match(/^\s*[（(]([^）)]{2,300})/)) || b.str.slice(l.a, l.b).match(/[（(]([^）)]{2,300})/) || [])[1] || ''), node: b.nodes[0].n, dims: dimsOf(b, l), range: rangeOf(b, l.a, l.b) }); } }); }
     // Tiếng Việt: chỉ đọc nhân vật được chọn nói tiếng Việt, và không đọc bản dịch đứng ngay sau câu ngoại ngữ
-    if (hint.vi) { const all = lines; lines = all.filter((l, i) => { if (l.lang !== 'vi') return true; l.tr = ''; const p = all[i - 1]; if (p && p.lang !== 'vi' && !p.tr && l.bi - p.bi < 2 && !/\p{L}{2}/u.test(l.bi === p.bi ? bs[l.bi].str.slice(p.b, l.a) : bs[p.bi].str.slice(p.b) + bs[l.bi].str.slice(0, l.a))) { p.tr = l.text; return false; } return voiceOf(l)?.lang === 'vi' && !stranger(l); }); }
+    if (hint.vi) { const all = lines; lines = all.filter((l, i) => { if (l.lang !== 'vi') return true; l.tr = ''; const p = all[i - 1]; if (!l.who && p && p.lang !== 'vi' && !p.tr && l.bi - p.bi < 2 && !/\p{L}{2}/u.test(l.bi === p.bi ? bs[l.bi].str.slice(p.b, l.a) : bs[p.bi].str.slice(p.b) + bs[l.bi].str.slice(0, l.a))) { p.tr = l.text; return false; } return voiceOf(l)?.lang === 'vi' && !stranger(l); }); }
     lines.forEach((l, i) => { l.i = i; });
     cache.set(turn, { sig, lines, bs });
     if (hint.vi) for (const l of lines) if (l.lang !== 'vi' && viPart(l.tr) && voiceOf(l)?.lang === 'vi') {
@@ -1170,7 +1187,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   }
   const keepGuest = (k, name, lang, id) => { const x = guestAt.get(k); if (x && x.id === id) return x; const v = { names: [name], lang, id, guest: true }; guestAt.set(k, v); return v; };
   function castLines(turn, lines, bs, vs) {
-    const map = new Map(), full = bs.map(b => plain(b.str)).join('\n'), ts = turns(), k0 = ts.indexOf(turn); let back = ''; for (let k = k0 - 1; k >= 0 && k > k0 - 6; k--) back = ts[k].textContent.slice(-6000) + '\n' + back;
+    const map = new Map(), full = bs.map(b => plain(b.str) + (b.who || []).map(w => '\n' + whoName(w.t)).join('')).join('\n'), ts = turns(), k0 = ts.indexOf(turn); let back = ''; for (let k = k0 - 1; k >= 0 && k > k0 - 6; k--) back = ts[k].textContent.slice(-6000) + '\n' + back;
     const text = back + '\n' + full, low = norm(text), named = vs.filter(v => v.names[0] !== ALL), seen = named.filter(v => v.names.some(n => nameRx(n).test(low))); if (!seen.length) return map;
     const allSeen = seen.length === named.length, gs = genders(named, text), gOf = v => gs[named.indexOf(v)] || ''; let recent = [], prev = null, prevSaid = null, prevBi = -9;
     const touch = v => { recent = [v, ...recent.filter(x => x !== v)].slice(0, 6); }, byName = t => { const n = norm(t); let b = null, at = Infinity, len = 0; for (const v of named) for (const y of v.names) { const m = nameRx(y).exec(n); if (m && (m.index < at || (m.index === at && y.length > len))) { b = v; at = m.index; len = y.length; } } return b && { v: b, at }; };
@@ -1199,8 +1216,8 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
     lines.forEach((l, i) => {
       const p = lines[i - 1], same = p && p.bi === l.bi, seg = plain(bs[l.bi] ? (same ? bs[l.bi].str.slice(p.b, l.a) : bs[l.bi].str.slice(0, l.a)) : l.before), af = plain(l.after).slice(0, 110);
       for (; bi < l.bi; bi++) scan(plain(bs[bi].str)); scan(seg);
-      let v = null, sure = true; const open = /[:：,]\s*$/.test(seg), tag = seg.match(/(?:^|[.!?…\n]\s*)([^.!?…,;:：\n]{1,40}?)\s*[:：]\s*$/), x0 = /\p{L}/u.test(seg) ? lead(seg) : null, afHead = !open && ends(af)[0] ? head(ends(af)[0].split(/[,;–—]/)[0]) : null, afSaid = !open && SPOKE.test(af);
-      if (tag) { const t = norm(tag[1]), y = named.find(q => q.names.some(n => t === norm(n))); if (y) v = y; }
+      let v = l.who ? whoIs(l.who, named) : null, sure = true; if (l.who && !v) { const nm = whoName(l.who); v = settle({ guest: nm, g: whoSex(l.who) || (R_F.test(nm) ? 'f' : R_M.test(nm) ? 'm' : ''), role: ROLE.test(nm) || !!whoSex(l.who) }, l, true); } const open = /[:：,]\s*$/.test(seg), tag = seg.match(/(?:^|[.!?…\n]\s*)([^.!?…,;:：\n]{1,40}?)\s*[:：]\s*$/), x0 = /\p{L}/u.test(seg) ? lead(seg) : null, afHead = !open && ends(af)[0] ? head(ends(af)[0].split(/[,;–—]/)[0]) : null, afSaid = !open && SPOKE.test(af);
+      if (!v && tag) { const t = norm(tag[1]), y = named.find(q => q.names.some(n => t === norm(n))); if (y) v = y; }
       if (!v && afSaid && afHead) v = settle(afHead, l, true);
       if (!v && afSaid) { const n = byName(af.match(SPOKE)[0]); if (n) v = n.v; }
       if (!v && x0) v = settle(x0, l, open);
@@ -1231,7 +1248,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   const lineSig = ls => ls.reduce((a, l) => a + (l.peer || '') + (l.lang || ''), '');
   function voiceOld(l) {
     if (l.tale) return null;
-    const vs = voices(); if (!vs.length) return null;
+    const vs = voices(); if (!vs.length) return null; const byTag = l.who && whoIs(l.who, vs); if (byTag) return byTag;
     /* Tên phải đứng thành từ riêng: "An" không được khớp vào "Anh". Trong một câu dẫn, người nhắc tới trước là chủ ngữ nên được ưu tiên */
     const find = t => { let best = null, bp = Infinity; t = norm(t); for (const v of vs) for (const n of v.names) { const m = nameRx(n).exec(t); if (m && m.index < bp) { bp = m.index; best = v; } } return best; };
     const last = t => { const x = t.split(/(?<=[.!?…。！？])\s+/).filter(y => y.trim()); for (let i = x.length - 1; i >= 0; i--) { const v = find(x[i]); if (v) return v; } return null; };
@@ -1924,12 +1941,12 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   const area = () => { const p = D.querySelector('ms-prompt-box,ms-prompt-input-wrapper'), r = p?.getBoundingClientRect(); return [56, r && r.height && r.top > innerHeight * .4 ? r.top : innerHeight]; };
   const onScreen = () => { const [t, b] = area(); return turns().filter(x => { const r = x.getBoundingClientRect(); return r.height > 0 && r.bottom > t && r.top < b && !isUser(x); }); };
   function veil(turn) {
-    if (!hlGone) return; hlGone.clear(); if (!turn || !cfg.hide) return;
-    for (const b of blocks(turn, SKIP).slice(-6)) { let m; RX_BR.lastIndex = 0; while ((m = RX_BR.exec(b.str))) if (!rxAny.test(m[1]) && tagCues(m[1]).length && /["“「『«„\]］】]\s*$/.test(b.str.slice(0, m.index))) { try { hlGone.add(rangeOf(b, m.index, m.index + m[0].length)); } catch {} } }
+    if (!hlGone) return; hlGone.clear(); if (!turn) return;
+    for (const b of blocks(turn, SKIP).slice(-6)) { const cut = b.str.match(/[\[［【]\s*[@＠][^\]］】\n]{0,60}$/); for (const [x, y] of [...b.who.map(w => [w.a, w.b]), ...(cut ? [[cut.index, b.str.length]] : [])]) try { hlGone.add(rangeOf(b, x, y)); } catch {} if (!cfg.hide) continue; let m; RX_BR.lastIndex = 0; while ((m = RX_BR.exec(b.str))) if (!rxAny.test(m[1]) && tagCues(m[1]).length && /["“「『«„\]］】]\s*$/.test(b.str.slice(0, m.index))) { try { hlGone.add(rangeOf(b, m.index, m.index + m[0].length)); } catch {} } }
   }
   let lined = [], runNow = false;
   function underline() {
-    const vis = onScreen(); if (cfg.hide) vis.forEach(hideCues); if (!hlAll || runNow) return; const ls = vis.flatMap(linesOf);
+    const vis = onScreen(); vis.forEach(hideCues); if (!hlAll || runNow) return; const ls = vis.flatMap(linesOf);
     if (ls.length === lined.length && ls.every((l, i) => l === lined[i]) && hlAll.size >= Math.min(1, ls.length)) return; lined = ls; hlAll.clear(); hlDim?.clear();
     for (const l of ls) { try { hlAll.add(l.range); l.dims.forEach(d => hlDim?.add(d)); } catch {} }
   }
@@ -2390,8 +2407,12 @@ input,select{width:100%;min-height:48px;border:1px solid var(--g-line);border-ra
   }
   const DIRECTOR = `# DIỄN GIỌNG (áp dụng cho câu thoại tiếng Trung, Nhật, Hàn, Anh, Nga, Pháp, Đức, Việt)
 Trước mỗi câu thoại, xác định cảm xúc bề mặt, cảm xúc thật bên dưới và chỗ tâm lý đổi chiều. Rồi ghi chỉ dẫn trong [...] bằng tiếng Việt, đặt BÊN TRONG dấu ngoặc của câu thoại, ngay trước chữ chịu ảnh hưởng.
-- Đầu câu: một chỉ dẫn hơi thở hoặc cảm xúc. Giữa câu: chỉ thêm khi cảm xúc thật sự đổi. Tối đa 3 chỉ dẫn mỗi câu, câu ngắn chỉ 1.
-- Câu bình thường thì không ghi gì. Không ghép hai cảm xúc chọi nhau trong cùng một ngoặc.
+- THẺ TÊN ẨN (bắt buộc): MỌI cặp "..." có lời nói đều mở đầu bằng [@tên người nói], đứng trước mọi chỉ dẫn khác. Tool đọc thẻ để chọn đúng giọng rồi ẩn đi, người đọc không thấy.
+  + Nhân vật có tên: ghi đúng một tên như trong hồ sơ suốt truyện: [@Lý Hàn]. Không đổi sang biệt danh hay "anh", "cô".
+  + Người không có tên: ghi vị trí hoặc danh xưng, thêm nam/nữ, và giữ nguyên cách ghi đó về sau: [@Quản gia, nam] [@Mẹ của Lý Hàn, nữ] [@Phục vụ, nữ].
+  + Thẻ chỉ nằm trong "...", không tính vào số chỉ dẫn, không ghi ở lời dẫn hay bản dịch. Một lượt nhiều người nói thì mỗi câu một thẻ, kể cả khi cùng người nói tiếp. Lời dẫn vẫn viết tự nhiên như thường, không nhắc tới thẻ.
+{{TEN}}- Sau thẻ tên: một chỉ dẫn hơi thở hoặc cảm xúc. Giữa câu: chỉ thêm khi cảm xúc thật sự đổi. Tối đa 3 chỉ dẫn mỗi câu, câu ngắn chỉ 1.
+- Câu bình thường thì chỉ ghi thẻ tên. Không ghép hai cảm xúc chọi nhau trong cùng một ngoặc.
 - Nhịp: [ngắt nhẹ 0.3s] [dừng 1.5s] [nói nhanh, dồn dập] [chậm rãi, nhấn từng chữ] [nhỏ dần, buông lơi cuối câu]
 - Hơi thở: [thở dài mệt mỏi] [thở hắt ra bằng mũi] [hít vào một hơi sâu] [hít gấp, giật mình] [nuốt nước bọt] [hắng giọng] [hụt hơi, nói đứt quãng]
 - Ngượng: [cười gượng] [ngập ngừng, lắp bắp] [khựng lại, sượng trân] [nói lí nhí]
@@ -2402,9 +2423,10 @@ Trước mỗi câu thoại, xác định cảm xúc bề mặt, cảm xúc th�
 - Cảnh khóc, níu kéo: chẻ thoại thành từng mẩu 2 đến 5 chữ, mỗi mẩu một cặp ngoặc kép, kết bằng "……".
 - Lời thoại viết như người thật nói: dùng … khi chần chừ, —— khi tự ngắt lời, thỉnh thoảng có từ đệm đúng thứ tiếng đó (嗯、那个 / えっと、あの / 음, 저기 / um, I mean / ну, э-э / euh, enfin / äh, also / ờm, thì, này).
 - Mọi câu thoại đều đặt trong dấu ngoặc kép "...", bản dịch tiếng Việt để ngoài, trong (...).
-- Nhân vật nói tiếng Việt thì ghi [...] ngay trong câu thoại tiếng Việt và không kèm bản dịch: "[thở hắt ra bằng mũi] Ừ, đi đi. [nhỏ dần, buông lơi cuối câu] …Nhớ mặc ấm."
+- Nhân vật nói tiếng Việt thì ghi [...] ngay trong câu thoại tiếng Việt và không kèm bản dịch: "[@Minh] [thở hắt ra bằng mũi] Ừ, đi đi. [nhỏ dần, buông lơi cuối câu] …Nhớ mặc ấm."
 - Không ghi [...] trong lời dẫn và bản dịch tiếng Việt.
-Ví dụ: "[hít vào một hơi sâu] 我没事…… [run giọng, kìm nước mắt] 你走吧。"`;
+Ví dụ: "[@Lý Hàn] [hít vào một hơi sâu] 我没事…… [run giọng, kìm nước mắt] 你走吧。"`;
+  const shortRules = () => { const l = voices().filter(v => v.names[0] !== ALL).map(v => `[@${v.names[0]}]`); return DIRECTOR.replace('{{TEN}}', l.length ? `  + Thẻ của các nhân vật đã có giọng: ${l.join(' ')}\n` : ''); };
   const copyBtn = (label, text, cls) => h('button', { class: cls, onclick: async e => { const b = e.currentTarget, t = text(); try { await navigator.clipboard.writeText(t); b.textContent = 'Đã chép'; } catch { b.parentNode.after(h('textarea', { rows: 8, readonly: true, class: 'ta' }, t)); } } }, label);
   const deepRules = () => { const p = voices().map(v => `- ${v.names[0]}: tiếng ${LANGS[v.lang]}${[STYLES[v.base ?? v.style] && (v.base ?? v.style) ? STYLES[v.base ?? v.style].toLowerCase() : '', v.note].filter(Boolean).map(x => ', ' + x).join('')}.`).join('\n'); return DEEP.replace('{{GIONG}}', p ? 'Giọng đã định sẵn:\n' + p + '\n' : ''); };
   const DEEP = `# ĐẠO DIỄN GIỌNG NÓI
@@ -2457,9 +2479,13 @@ Chọn hoặc pha 1 đến 2 hình mẫu giọng sau để định hình phản 
 - Điên ngầm, mất kiểm soát nhẹ: nhịp bất ổn, chuyển đột ngột từ thì thầm rất dịu sang cười khẩy hoặc gằn thấp không báo trước.
 
 ## 3. Cách ghi chỉ dẫn
+- THẺ TÊN ẨN (bắt buộc): MỌI cặp "..." có lời nói đều mở đầu bằng [@tên người nói], đứng trước mọi chỉ dẫn khác. Tool đọc thẻ để chọn đúng giọng rồi ẩn đi, người đọc không thấy.
+  + Nhân vật có tên: ghi đúng một tên như trong hồ sơ suốt truyện: [@Lý Hàn]. Không đổi sang biệt danh hay "anh", "cô".
+  + Người không có tên: ghi vị trí hoặc danh xưng, thêm nam/nữ, và giữ nguyên cách ghi đó về sau: [@Quản gia, nam] [@Mẹ của Lý Hàn, nữ] [@Phục vụ, nữ].
+  + Thẻ chỉ nằm trong "...", không tính vào số chỉ dẫn, không ghi ở lời dẫn hay bản dịch. Một lượt nhiều người nói thì mỗi câu một thẻ, kể cả khi cùng người nói tiếp. Lời dẫn vẫn viết tự nhiên như thường, không nhắc tới thẻ.
 - Ghi trong [...] bằng tiếng Việt, 2 đến 6 từ, BÊN TRONG dấu ngoặc kép "..." của câu thoại, ngay trước chữ chịu ảnh hưởng.
 - Chỉ ghi thứ TAI NGHE ĐƯỢC: hơi thở, độ lớn, cao độ, tốc độ, độ rung, chất giọng, cảm xúc phát ra âm thanh. TUYỆT ĐỐI không ghi ánh mắt, nét mặt, cử chỉ tay chân hay suy nghĩ bên trong.
-- Câu ngắn: 0 hoặc 1 chỉ dẫn. Câu dài: tối đa 3. Khoảng 1/3 số câu để trống hoàn toàn cho giọng thở tự nhiên, tránh kịch quá đà.
+- Câu ngắn: 0 hoặc 1 chỉ dẫn. Câu dài: tối đa 3. Khoảng 1/3 số câu chỉ có thẻ tên, không thêm chỉ dẫn, cho giọng thở tự nhiên, tránh kịch quá đà.
 - Được thêm "hơi" để giảm mức độ, "cực kỳ" để tăng. Luôn ưu tiên bản kìm nén: [hơi run giọng] hay [giọng hơi khàn] thường thật hơn [khóc nức nở, nấc nhẹ].
 - Không ghép hai cảm xúc chọi nhau vào cùng một ngoặc trừ các nhãn hai lớp có sẵn trong bảng. Muốn đổi cảm xúc giữa câu thì tách hai ngoặc đặt ở hai vị trí khác nhau.
 - Không lạm dụng cùng một chỉ dẫn lặp đi lặp lại trong hai câu liên tiếp.
@@ -2549,6 +2575,7 @@ Ví dụ (Việt): "[nức nở] Đừng đi…" / "Anh sai rồi… anh sửa m
 - Không cố giải thích trọn vẹn — để câu cuối bỏ ngỏ một chút cho cảm xúc đọng lại sau khi giọng đã tắt.
 
 ## 8. Ví dụ đối chiếu
+(Ví dụ lược bớt thẻ tên cho gọn. Khi viết thật, câu nào cũng mở đầu bằng thẻ: "[@Lý Hàn] [tỉnh bơ] 走啊，又没人拦你。")
 - Trung (Đơ): "[buồn] 我很难过。你不要走。"
 - Trung (Thật): "[tỉnh bơ] 走啊，又没人拦你。[ngắt nhẹ 0.3s] [nhỏ dần, buông lơi] ……外面冷，外套拿着。"
   (Đi đi, có ai cản đâu. …Ngoài kia lạnh, cầm áo khoác theo.)
@@ -2579,7 +2606,8 @@ Ví dụ (Việt): "[nức nở] Đừng đi…" / "Anh sai rồi… anh sửa m
 - Đọc thầm thành tiếng cả đoạn: có câu nào ngữ điệu cứng, dịch thô hoặc người thật không bao giờ nói vậy không? Sửa ngay.
 - Nhân vật người Việt đã giữ nguyên thuần Việt, không bị kẹp (...) dịch thừa và không có chữ viết tắt/teencode làm vấp máy đọc chưa?
 - Nhân vật nước ngoài đã đủ cặp "..." bản địa và (...) tiếng Việt sát nhịp chưa?
-- Mọi nhãn [...] có dùng đúng chữ trong Mục 4, nằm gọn trong "...", không lặp y hệt ở hai câu liền nhau, và tuyệt đối không lọt ra lời dẫn hay bản dịch (...) chưa?
+- Mọi cặp "..." có lời nói đã mở đầu bằng thẻ [@tên người nói], đúng người, tên viết giống nhau từ đầu tới cuối chưa?
+- Mọi nhãn [...] khác có dùng đúng chữ trong Mục 4, nằm gọn trong "...", không lặp y hệt ở hai câu liền nhau, và tuyệt đối không lọt ra lời dẫn hay bản dịch (...) chưa?
 - Không giải thích hay nhắc gì về bộ chỉ dẫn này trong câu trả lời.`;
   const NATIVE = `# THOẠI TIẾNG MẸ ĐẺ
 Nếu phần khác của prompt đã quy định cách ghi thoại song ngữ thì theo phần đó và bỏ qua mục này.
@@ -3378,7 +3406,7 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
     const vs = voices(), bi = pers[cid]?.bi;
     return [head('Cho người viết prompt', true), h('p', { class: 'dim' }, 'Chép đoạn cần dùng rồi dán vào System instructions.'),
       h('div', { class: 'c' }, h('h3', {}, 'Để AI tự đạo diễn giọng'), h('p', { class: 'dim' }, 'AI ghi hơi thở, khoảng lặng, cảm xúc ngay trong câu thoại, dạng [thở dài mệt mỏi]. Tool ẩn chữ đó đi và không đọc ra. Ai chưa cài tool thì vẫn thấy. Chỉ dán một trong hai bản.'),
-        h('div', { class: 'g' }, copyBtn('Bản kỹ', deepRules, 'b p'), copyBtn('Bản gọn', () => DIRECTOR, 'b')), h('p', { class: 'note' }, 'Bản kỹ diễn sâu hơn nhưng dài hơn, có kèm mô tả giọng của các nhân vật.')),
+        h('div', { class: 'g' }, copyBtn('Bản kỹ', deepRules, 'b p'), copyBtn('Bản gọn', shortRules, 'b')), h('p', { class: 'note' }, 'Bản kỹ diễn sâu hơn nhưng dài hơn, có kèm mô tả giọng của các nhân vật. Cả hai bản đều dặn AI ghi tên người nói ở đầu mỗi câu thoại, tool dùng để chọn giọng rồi tự ẩn.')),
       h('div', { class: 'c' }, h('h3', {}, 'Thoại tiếng mẹ đẻ'), h('p', { class: 'dim nat' }, bi ? 'Prompt này đã có luật thoại song ngữ, bạn không cần thêm.' : (bi === false ? 'Prompt này chưa có luật thoại song ngữ. ' : 'Dùng khi nhân vật nước ngoài mà chat chỉ có thoại tiếng Việt. ') + 'AI sẽ viết thoại bằng tiếng của nhân vật, kèm bản dịch.'),
         h('div', { class: 'g' }, copyBtn('Chép luật song ngữ', nativeRules, bi ? 'b' : 'b p'))),
       h('div', { class: 'c' }, h('h3', {}, 'Gửi kèm giọng trong prompt'), h('p', { class: 'dim' }, vs.length ? 'Người dùng mở System instructions một lần là có đủ giọng bạn gợi ý, và vẫn đổi sang giọng khác được.' : 'Gắn giọng cho nhân vật ở trang chính trước, rồi quay lại đây để chép.'),
@@ -3752,7 +3780,7 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
   heed('ggdoc:stop', () => { if (!Q && busy()) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.68.1');
+  D.documentElement.setAttribute('data-ggdoc', '2.69.0');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); } catch {}
