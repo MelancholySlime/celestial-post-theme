@@ -2,7 +2,7 @@
 // @name         Tool Chat & Call - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      3.23.1
+// @version      3.23.2
 // @description  Nhắn tin, gọi điện với char, char cũng tự nhắn cho bạn. Giao diện như ứng dụng nhắn tin, gọi điện và ghi âm nghe được khi có Tool Voice Char. Chạy trên Google AI Studio, không cần API
 // @match        https://aistudio.google.com/*
 // @grant        GM_getValue
@@ -12,11 +12,11 @@
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
-/* Tool Chat & Call v3.23.1 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
+/* Tool Chat & Call v3.23.2 - chạy riêng, hoặc chạy cùng Toolkit và Tester */
 (() => {
 const main = PRE => {
   if (document.documentElement.hasAttribute('data-ggmsg-app')) return;
-  document.documentElement.setAttribute('data-ggmsg-app', '3.23.1');
+  document.documentElement.setAttribute('data-ggmsg-app', '3.23.2');
 
   /* ================= Lưu trữ ================= */
   const NS = 'ggmsg:';
@@ -1696,11 +1696,14 @@ ${call.told % 5 === 1 || !call.openers ? OPEN(t) + '\n' : ''}Chào tạm biệt 
   for (const e of ['keydown', 'keyup', 'keypress', 'paste']) app.addEventListener(e, x => { if (x.type === 'keydown' && x.key === 'Escape') open(false); x.stopPropagation(); });
 
   const put = p => { fab.style.right = Math.min(Math.max(4, p.r), innerWidth - 52) + 'px'; fab.style.bottom = Math.min(Math.max(4, p.b), innerHeight - 52) + 'px'; };
-  const fp = load('fab', null); if (fp) put(fp);
-  let drag = null;
+  /* Thanh địa chỉ hiện ra, bàn phím mở hay xoay máy làm màn hình ngắn lại: đặt lại theo chỗ bạn đã kéo, để nút không trôi ra ngoài */
+  let fp = load('fab', null); const okPos = p => p && Number.isFinite(p.r) && Number.isFinite(p.b); if (!okPos(fp)) fp = null;
+  const back = () => { if (drag) return; if (fp) put(fp); if (fab.hidden) return; const r = fab.getBoundingClientRect(); if (r.width && (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight)) put({ r: innerWidth - r.right, b: innerHeight - r.bottom }); };
+  let drag = null; back(); addEventListener('resize', back); if (window.visualViewport) visualViewport.addEventListener('resize', back); setInterval(() => { if (!document.hidden) back(); }, 3000);
+  fab.addEventListener('contextmenu', e => e.preventDefault());
   fab.addEventListener('pointerdown', e => { const r = fab.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, r: innerWidth - r.right, b: innerHeight - r.bottom, on: false }; fab.setPointerCapture(e.pointerId); });
   fab.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.on && Math.hypot(dx, dy) < 8) return; drag.on = true; put({ r: drag.r - dx, b: drag.b - dy }); });
-  fab.addEventListener('pointerup', () => { if (drag && drag.on) { save('fab', { r: parseFloat(fab.style.right), b: parseFloat(fab.style.bottom) }); setTimeout(() => (drag = null), 50); } else drag = null; });
+  fab.addEventListener('pointerup', () => { if (drag && drag.on) { save('fab', fp = { r: parseFloat(fab.style.right), b: parseFloat(fab.style.bottom) }); setTimeout(() => (drag = null), 50); } else drag = null; });
   fab.addEventListener('pointercancel', () => (drag = null));
   fab.addEventListener('click', () => { if (drag && drag.on) return; const u = threads().filter(unread); if (u.length === 1) { view = 'chat'; tid = u[0].id; } open(true); });
 

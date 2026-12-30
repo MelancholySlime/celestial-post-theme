@@ -2,7 +2,7 @@
 // @name         Tool Voice Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      2.67.0.1
+// @version      2.68.1.1
 // @description  Đọc thành tiếng lời thoại Trung, Nhật, Hàn, Anh, Nga, Pháp, Đức, Việt trong khung chat Google AI Studio. Chạm vào câu để nghe. Dùng giọng có sẵn trong máy, giọng Fish Audio, ElevenLabs, MiMo, Inworld, Cartesia, hoặc giọng Việt VieNeu
 // @match        https://aistudio.google.com/*
 // @match        https://fish.audio/*
@@ -685,14 +685,14 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   /* ---------- Nghe chính lời thoại ----------
      Lời dẫn không phải lúc nào cũng nói rõ, nên đọc cả câu thoại lẫn bản dịch đi kèm: xin đừng đi, xin lỗi, sợ, nhớ... */
   const SAY = [
-    ['beg', "(?<!không |chẳng )đừng (?:đi|bỏ|rời|lơ|ghét|giận|im|buông|cần|mà|như vậy)|(?<!đừng )ở lại|cầu xin|làm ơn|nói gì (?:với|đi)|(?<!đừng )quay lại|nhìn (?:em|anh|tôi|chị|tao) (?:đi|này)|đừng (?:làm vậy|nói nữa|khóc)|cho (?:em|anh|tôi) (?:một|thêm) cơ hội|别走|别丢下|别不|别离开|别不要我|求你|求求|不要(?:离开|丢下|走|不理)|留下来|理理我|看看我|行かないで|置いて(?:いか|行か)ないで|お願い|嫌いにならないで|捨てないで|가지 ?마|버리지 ?마|제발|don['’]t (?:go|leave)|please|stay with me|не уходи|не бросай|пожалуйста|ne (?:pars|me quitte|me laisse) pas|je t['’]en (?:prie|supplie)"],
-    ['sorry', "xin lỗi|sai rồi|không cố ý|đáng lẽ (?:em|anh|tôi)|lỗi (?:của|tại)|tha (?:thứ|lỗi)|对不起|(?:我|都是我|子\\S)错了|错了|原谅|ごめん|許して|悪かった|미안|잘못했|용서|sorry|forgive me|my fault|прости|извини|pardon|désolée?"],
-    ['fear', "(?<!không |đừng |chẳng |hết )sợ|(?<![别不])(?:害怕|好怕|怕)|怖い|무서|scared|afraid|боюсь|страшно|j['’]ai peur"],
-    ['anger', "cút|biến (?:đi|ngay)|câm (?:đi|miệng|mồm)|điên à|khốn (?:kiếp|nạn)|mẹ kiếp|chết tiệt|im (?:đi|miệng|ngay)|đủ rồi|滚|闭嘴|够了|うるさい|黙れ|いい加減|꺼져|닥쳐|그만해|get out|shut up|enough|убирайся|заткнись|хватит|dégage|tais-toi|ça suffit"],
-    ['jeal', "người khác|anh ta|hắn ta|cô ta|gã (?:đó|kia)|thằng (?:đó|kia|ấy)|con (?:đó|kia)|别人|那个(?:男|女)|他是谁|她是谁|他(?:会|比我)|あの(?:男|女|人)|다른 (?:남자|여자|사람)|(?:other|that) (?:man|guy|girl)|who is (?:he|she)"],
-    ['love', "(?<!đáng |tình |người )yêu(?! cầu| thích)|(?<!đáng |bị |vết )thương (?:em|anh|mình|cậu)|thích (?:em|anh|chị|cậu)|nhớ (?:em|anh|chị|cậu)|我爱你|喜欢你|想你|好き|愛して|会いたかった|사랑해|좋아해|보고 ?싶|love you|miss(?:ed)? you|люблю|скучал|t['’]aime|tu m['’]as manqué"],
-    ['hurt', "(?<!không |chẳng )đau|疼|好痛|痛い|아파|it hurts|больно|j['’]ai mal"],
-    ['joy', "ha ha|haha|hihi|đồ ngốc|ngốc (?:à|ạ|này)|ngố thế|哈哈|嘿嘿|笨蛋|ふふ|ばか|하하|바보|silly|ха-ха|дурачок|ah ah"]
+    ['beg', "(?<!không |chẳng )đừng (?:đi|bỏ|rời|lơ|ghét|giận|im|buông|cần|mà|như vậy)|(?<!đừng )ở lại|cầu xin|làm ơn|nói gì (?:với|đi)|(?<!đừng )quay lại|nhìn (?:em|anh|tôi|chị|tao) (?:đi|này)|đừng (?:làm vậy|nói nữa|khóc)|cho (?:em|anh|tôi) (?:một|thêm) cơ hội|别走|别丢下|别不|别离开|别不要我|求你|求求|不要(?:离开|丢下|走|不理)|留下来|理理我|看看我|行かないで|置いて(?:いか|行か)ないで|お願い|嫌いにならないで|捨てないで|가지 ?마|버리지 ?마|제발|don['’]t (?:go|leave)|please|stay with me|не уходи|не бросай|пожалуйста|ne (?:pars|me quitte|me laisse) pas|je t['’]en (?:prie|supplie)|(?<!\\p{L})(?:geh (?:bitte |jetzt )?nicht|verlass mich nicht|lass mich (?:bitte )?nicht (?:allein|im Stich|los)|bleib (?:bitte |doch )?(?:bei mir|hier)|(?<!wie )bitte(?! ?(?:sch[öo]n|sehr))|ich flehe|schau mich an|sag (?:doch )?(?:et)?was)(?!\\p{L})"],
+    ['sorry', "xin lỗi|sai rồi|không cố ý|đáng lẽ (?:em|anh|tôi)|lỗi (?:của|tại)|tha (?:thứ|lỗi)|对不起|(?:我|都是我|子\\S)错了|错了|原谅|ごめん|許して|悪かった|미안|잘못했|용서|sorry|forgive me|my fault|прости|извини|pardon|désolée?|tut mir (?:\\p{L}+ ){0,2}leid|verzeih|vergib mir|entschuldig|meine Schuld|mein Fehler"],
+    ['fear', "(?<!không |đừng |chẳng |hết )sợ|(?<![别不])(?:害怕|好怕|怕)|怖い|무서|scared|afraid|боюсь|страшно|j['’]ai peur|(?<!\\p{L})(?:hab|habe|hatte) (?:(?!keine)\\p{L}+ ){0,2}Angst(?!\\p{L})|(?<!\\p{L})fürchte mich|mir (?:\\p{L}+ )?unheimlich"],
+    ['anger', "cút|biến (?:đi|ngay)|câm (?:đi|miệng|mồm)|điên à|khốn (?:kiếp|nạn)|mẹ kiếp|chết tiệt|im (?:đi|miệng|ngay)|đủ rồi|滚|闭嘴|够了|うるさい|黙れ|いい加減|꺼져|닥쳐|그만해|get out|shut up|enough|убирайся|заткнись|хватит|dégage|tais-toi|ça suffit|(?<!\\p{L})(?:hau ab|verschwinde|verpiss dich|verdammt|halt (?:den Mund|die Klappe|dein Maul|['’]s Maul)|sei still|jetzt reicht['’]?s|(?:es|mir) reicht(?: es|['’]s)?|lass mich in Ruhe|raus hier)(?!\\p{L})"],
+    ['jeal', "người khác|anh ta|hắn ta|cô ta|gã (?:đó|kia)|thằng (?:đó|kia|ấy)|con (?:đó|kia)|别人|那个(?:男|女)|他是谁|她是谁|他(?:会|比我)|あの(?:男|女|人)|다른 (?:남자|여자|사람)|(?:other|that) (?:man|guy|girl)|who is (?:he|she)|(?<!\\p{L})(?:ander(?:er|en|em) (?:Mann|Kerl|Typ)|andere(?:n|r)? Frau|dieser (?:Kerl|Typ)|diesem (?:Kerl|Typ(?:en)?)|wer ist (?:er|sie|der Kerl|der Typ))(?!\\p{L})"],
+    ['love', "(?<!đáng |tình |người )yêu(?! cầu| thích)|(?<!đáng |bị |vết )thương (?:em|anh|mình|cậu)|thích (?:em|anh|chị|cậu)|nhớ (?:em|anh|chị|cậu)|我爱你|喜欢你|想你|好き|愛して|会いたかった|사랑해|좋아해|보고 ?싶|love you|miss(?:ed)? you|люблю|скучал|t['’]aime|tu m['’]as manqué|(?<!\\p{L})(?:(?:ich )?liebe dich|lieb(?:e)? ich dich|(?:hab|habe) dich (?:so |sehr |wirklich )*(?:lieb|gern|vermisst)|vermisse dich|(?:du )?hast mir (?:so |sehr )*gefehlt|du fehlst mir|mag dich)(?!\\p{L})"],
+    ['hurt', "(?<!không |chẳng )đau|疼|好痛|痛い|아파|it hurts|больно|j['’]ai mal|(?<!\\p{L})(?:tut (?:\\p{L}+ ){0,2}weh|(?:hab|habe) (?:\\p{L}+ )?Schmerzen)(?!\\p{L})"],
+    ['joy', "ha ha|haha|hihi|đồ ngốc|ngốc (?:à|ạ|này)|ngố thế|哈哈|嘿嘿|笨蛋|ふふ|ばか|하하|바보|silly|ха-ха|дурачок|ah ah|(?<!\\p{L})(?:hihi|hehe|Dummkopf|Dummerchen|du Dussel)(?!\\p{L})"]
   ].map(([k, x]) => [k, new RegExp(x, 'iu')]);
   // [vừa, đậm]
   const PLAY = {
@@ -860,7 +860,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   const MEET = new RegExp(`(?<!\\p{L})(?:(?:tiến|bước|đi|chạy|lao|xích|nhích|sáp|áp)(?: \\p{L}+){0,2} (?:lại gần|đến gần|tới gần|sát|về phía|đến trước mặt|tới trước mặt) ${YOU}|(?:đứng|ngồi|quỳ|dừng|xuất hiện)(?: \\p{L}+){0,3} (?:trước mặt|cạnh|bên cạnh|đối diện) ${YOU}|(?:ôm|kéo|siết|bế)(?: \\p{L}+){0,2} ${YOU} (?:vào lòng|vào ngực|thật chặt)|(?:nắm|cầm|siết|nắm lấy|giữ)(?: \\p{L}+){0,2} (?:cổ tay|bàn tay|tay) (?:của )?${YOU}|mở cửa(?: \\p{L}+){0,4} thấy ${YOU}|(?:khóa|dán|ghim|rơi)(?: \\p{L}+){0,3} (?:lấy|vào|lên) ${YOU} đang (?:đứng|ngồi|nằm))(?!\\p{L})`, 'gu');
   const DREAM = /(?<!\p{L})(?:như|tưởng|ước|giá mà|giá như|nhớ|hồi|lúc trước|ngày xưa|hôm|muốn|sẽ|định|nếu|mơ|không thể|chưa|lát nữa|màn hình|video|ảnh)(?!\p{L})[^.!?\n]*$/iu;
   const NOT = /(?<!\p{L})(?:không|chưa|đừng|chẳng|khỏi|định|toan|suýt|sẽ|nếu|muốn|cần|lát nữa|don't|didn't|not|won't)(?: \p{L}+)?\s*$/iu;
-  const HELLO = /^[^\p{L}]{0,3}(?:a ?l[oô]|dạ|ừ|ơi|anh đây|em đây|nghe đây|喂|哈[喽啰]|你好|哪位|是我|もし|はい|여보세요|응|네|алл?[оё]|да[,.?!… ]|all[oôó]|oui|hell?o|hi|hey|yeah|yes)/iu, VIATEL = /[\[［【][^\]］】]*(?:điện thoại|ống nghe|qua máy|qua loa|đầu dây|(?:on|over|through) the phone|phone voice|telephone)[^\]］】]*[\]］】]/iu;
+  const HELLO = /^[^\p{L}]{0,3}(?:a ?l[oô]|dạ|ừ|ơi|anh đây|em đây|nghe đây|喂|哈[喽啰]|你好|哪位|是我|もし|はい|여보세요|응|네|алл?[оё]|да[,.?!… ]|all[oôó]|oui|hell?o|hallo|ja(?!\p{L})|hi|hey|yeah|yes)/iu, VIATEL = /[\[［【][^\]］】]*(?:điện thoại|ống nghe|qua máy|qua loa|đầu dây|(?:on|over|through) the phone|phone voice|telephone)[^\]］】]*[\]］】]/iu;
   const FRAME = /^[^\p{L}]*(?:cuộc gọi|đang gọi|incoming|call |calling|kết nối|📞|☎|đã (?:kết nối|kết thúc))/iu;
   let calls = load('calls', {}), force = null;       // { idChat: { on, who, t, mk: { s, e, all } } }
   const mkOf = () => calls[cid]?.mk || { s: [], e: [] };
@@ -964,7 +964,7 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   const favCode = () => Object.keys(LANGS).map(l => { const x = favs.filter(f => f.lang === l); return x.length ? `[kho giọng | ${l} | ${x.map(altText).join(', ')}]` : ''; }).filter(Boolean).join('\n');
   function readFavs(t) { const out = []; for (const m of t.normalize('NFC').matchAll(/\[\s*kho gi[oọ]ng\s*\|\s*(zh|ja|ko|en|ru|fr|de|vi)\s*\|([^\]]*)\]/gi)) for (const a of parseAlts(m[2], 300)) out.push({ g: '', ...a, lang: m[1].toLowerCase() }); return out; }
   const GEN = { m: 'Nam', f: 'Nữ' };
-  const HER = /(?<!\p{L})(?:female|woman|women|girl|lady|she|her|princess|queen|mother|sister|femme|fille|dame|nữ|cô gái|chị|женск\p{L}*|женщин\p{L}*|девушк\p{L}*|девочк\p{L}*)(?!\p{L})|女|少女|姐|妹|御姐|萝莉|お姉|여자|여성|소녀|누나|언니/iu, HIM = /(?<!\p{L})(?:male|man|men|boy|guy|gentleman|he|his|prince|king|father|brother|homme|garçon|monsieur|nam|chàng trai|anh|мужск\p{L}*|мужчин\p{L}*|парен\p{L}*|мальчик\p{L}*)(?!\p{L})|男|少年|大叔|哥|弟|お兄|남자|남성|소년|오빠/iu;
+  const HER = /(?<!\p{L})(?:female|woman|women|girl|lady|she|her|princess|queen|mother|sister|femme|fille|dame|frau|mädchen|weiblich\p{L}*|nữ|cô gái|chị|женск\p{L}*|женщин\p{L}*|девушк\p{L}*|девочк\p{L}*)(?!\p{L})|女|少女|姐|妹|御姐|萝莉|お姉|여자|여성|소녀|누나|언니/iu, HIM = /(?<!\p{L})(?:male|man|men|boy|guy|gentleman|he|his|prince|king|father|brother|homme|garçon|monsieur|mann|junge|männlich\p{L}*|nam|chàng trai|anh|мужск\p{L}*|мужчин\p{L}*|парен\p{L}*|мальчик\p{L}*)(?!\p{L})|男|少年|大叔|哥|弟|お兄|남자|남성|소년|오빠/iu;
   const genGuess = x => { for (const t of [x.title || '', x.description || '']) { const f = HER.test(t), m = HIM.test(t); if (f !== m) return f ? 'f' : 'm'; } return ''; };
   const genOf = tags => { const t = (tags || []).map(x => String(x).toLowerCase()); return t.includes('female') ? 'f' : t.includes('male') ? 'm' : ''; };
   const altsOf = v => v.alts?.length ? v.alts : v.id ? [{ id: v.id, name: '' }] : [];
@@ -1128,7 +1128,103 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   }
   const NAMES = new Map(), nameRx = n => { let x = NAMES.get(n); if (!x) { const e = norm(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); NAMES.set(n, x = rxCJK.test(n) ? new RegExp(e, 'u') : new RegExp(`(?<![\\p{L}\\d])${e}(?![\\p{L}\\d])`, 'u')); } return x; };
   const SPOKE = /^[\s,–—-]*[^.!?…:]{0,45}?(?<!\p{L})(?:nói|hỏi|đáp|gọi|bảo|kêu|thì thầm|thì thào|lẩm bẩm|hét|gào|quát|gằn|thốt|cất (?:tiếng|giọng)|lên tiếng|trả lời|cười|thở dài|khóc|nghẹn|rên|said|asked|whispered)(?!\p{L})/iu;
+  /* ---------- Ai đang nói ----------
+     Đọc cả lượt theo thứ tự. Bằng chứng rõ xét trước: "Tên:", chủ ngữ của câu dẫn (kể cả anh, cô, hắn), hành động ngay sau câu thoại.
+     Câu trống lời dẫn thì xét mạch đối đáp. Không có gì chắc thì trả về null để dùng cách đoán cũ. */
+  const NOTW = '(?!\\p{L})', P_F = new RegExp('^(?:cô ấy|cô ta|cô nàng|cô gái|cô bé|cô|nàng ta|nàng|ả ta|ả|chị ấy|chị ta|chị|thiếu nữ|người phụ nữ|người con gái|bà ta|bà|she)' + NOTW, 'iu'),
+    P_M = new RegExp('^(?:anh ấy|anh ta|anh chàng|anh|hắn ta|hắn|gã ta|gã|chàng trai|chàng|cậu ấy|cậu ta|cậu bé|cậu|thiếu niên|người đàn ông|người con trai|nam nhân|nam tử|ông ta|ông|lão|y|he)' + NOTW, 'iu'),
+    P_YOU = new RegExp('^(?:em|bạn|user|you)' + NOTW, 'iu'), P_ME = new RegExp('^(?:tôi|tớ|mình|ta|i)' + NOTW, 'iu'),
+    KIN = '(?:mẹ|bố|cha|bà nội|ông nội|bà ngoại|ông ngoại|dì|thím|mợ)(?: (?:của )?(?:anh|cô|em|hắn|nàng|chàng|cậu|tôi|\\p{Lu}\\p{L}*(?: \\p{Lu}\\p{L}*){0,3}))?',
+    JOB = '(?:(?:một|hai|vài|mấy|đám|tên|gã|người|vị|cô|anh|cậu|ông|bà|chị|nữ|nam) ){0,2}(?:(?:nhân viên|người|bồi bàn|quản lý|chủ)(?: (?:phục vụ|bán hàng|lễ tân|pha chế|giao hàng|quán|tiệm|cửa hàng|khách sạn))|phục vụ|lễ tân|bồi bàn|nhân viên|tài xế|quản gia|trợ lý|thư ký|y tá|hộ lý|vệ sĩ|bảo vệ|lính gác|binh sĩ|thị vệ|thái giám|cung nữ|nha hoàn|tỳ nữ|thuộc hạ|đàn em|gia nhân|người hầu|hàng xóm|bà lão|ông lão|bà cụ|ông cụ|người qua đường|người dẫn chương trình)',
+    ROLE = new RegExp('^(' + KIN + '|' + JOB + ')' + NOTW, 'iu'), R_F = /^(?:mẹ|bà|dì|thím|mợ|cô|chị|nữ|y tá|cung nữ|nha hoàn|tỳ nữ)/iu, R_M = /^(?:bố|cha|ông|anh|gã|tên|cậu|nam|tài xế|quản gia|vệ sĩ|lính|binh|thị vệ|thái giám)/iu,
+    LINK = /^(?:(?:rồi|và|nhưng|còn|thì|sau đó|lúc này|lúc đó|khi đó|cuối cùng|bỗng|đột nhiên|bất ngờ|chợt|lập tức|ngay sau đó|một lúc sau|hồi lâu|chỉ thấy|chỉ nghe|nghe vậy|thấy vậy|thế là|then|and|but)\s+)+/iu,
+    PART = /^(?:(?:giọng(?: nói)?|chất giọng|tiếng|lời|ánh mắt|đôi mắt|đuôi mắt|mắt|đôi môi|khóe môi|môi|bàn tay|ngón tay|tay|đầu ngón tay|gương mặt|khuôn mặt|sắc mặt|vẻ mặt|mặt|nụ cười|yết hầu|bờ vai|vai|hàng mi|lông mày|chân mày|hơi thở|cổ họng)(?: (?:nói|cười|thở|trầm|khàn|lạnh|ấm|nhẹ|run|thon|dài|khàn khàn|trầm thấp|lạnh lùng|dịu dàng))*(?: của)?\s+)/iu,
+    NAMED = /^((?:\p{Lu}\p{L}*)(?:\s\p{Lu}\p{L}*){0,3})(?=\s+\p{Ll}|\s*$)/u, COMMON = /^(?:anh|cô|em|hắn|nàng|chàng|cậu|chị|ông|bà|gã|rồi|và|nhưng|khẽ|vẫn|chỉ|không|đúng|sau|khi|lúc|nghe|thấy|giọng|tiếng|cuối|bên|trong|ngoài|trước|một|hai|cả|nói|cười|hỏi|đáp|thì|lại|vừa|đang|đã|sẽ|còn|nếu|vì|bỗng|chợt|ngay|như|có|là|với|từ|đến|trên|dưới|the|then|but|and)$/iu;
+  let loans = load('loans', {}), gens = load('gens', {}); const guestAt = new Map(), WHO = new WeakMap();
+  /* Giọng nam hay nữ: lấy từ giọng đã chọn, chưa có thì xem truyện gọi người đó là anh hay cô */
+  function genders(vs, text) {
+    return vs.map(v => {
+      const g = altsOf(v).find(a => a.id === v.id)?.g || gens[v.id] || ''; if (GEN[g]) return g; let m = 0, f = 0;
+      for (const n of v.names) { const at = new RegExp(`(?<![\\p{L}\\d])${norm(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])[^.!?\\n]{0,90}[.!?,]\\s*(\\p{L}+(?: \\p{L}+)?)`, 'giu'); let x; while ((x = at.exec(text))) { if (P_F.test(x[1])) f++; else if (P_M.test(x[1])) m++; } }
+      return f > m * 2 ? 'f' : m > f * 2 ? 'm' : '';
+    });
+  }
+  /* Giọng Fish chưa rõ nam nữ thì hỏi Fish một lần rồi nhớ */
+  async function askGens(vs) { for (const v of vs) { if (!key || !v.id || isExt(v.id) || gens[v.id] !== undefined || altsOf(v).find(a => a.id === v.id)?.g || asked.has('g' + v.id)) continue; asked.add('g' + v.id); try { const g = genOf((await get('https://api.fish.audio/model/' + v.id, { Authorization: 'Bearer ' + key }, 'json')).tags); gens = { ...load('gens', {}), [v.id]: g }; save('gens', gens); } catch {} } }
+  /* Người chưa được gán giọng: mượn một giọng Yêu thích hoặc giọng đã dùng ở chat khác, nhớ lại để lần sau vẫn đúng giọng đó */
+  function guest(name, g, lang) {
+    const vs = voices(), all = vs.find(v => v.names[0] === ALL); if (all) return all; if (cfg.guest === false) return null;
+    const k = [cid, norm(name), lang].join('|'); let id = loans[k]; if (id === undefined || vs.some(v => v.id === id) || (id && !useFish({ id }))) {
+      const used = new Set([...vs.map(v => v.id), ...Object.entries(loans).filter(([x]) => x.startsWith(cid + '|')).map(([, y]) => y)]), seen = new Map();
+      for (const f of favs) if (f.lang === lang) seen.set(f.id, f.g || ''); for (const c of Object.values(chats)) for (const v of c.voices || []) if (v.id && v.lang === lang && !seen.has(v.id)) seen.set(v.id, altsOf(v).find(a => a.id === v.id)?.g || gens[v.id] || '');
+      const ok = [...seen].filter(([x, y]) => useFish({ id: x }) && !vs.some(v => v.id === x) && (!g || !y || y === g)), best = ok.filter(([x, y]) => !used.has(x) && (!g || y === g)), pool = best.length ? best : ok.filter(([x]) => !used.has(x)).length ? ok.filter(([x]) => !used.has(x)) : ok;
+      if (!pool.length) return phoneVoice(lang) ? keepGuest(k, name, lang, '') : null;
+      id = pool[parseInt(atHash(norm(name)), 36) % pool.length][0]; loans = { ...load('loans', {}), [k]: id }; const ks = Object.keys(loans); for (const x of ks.slice(0, -400)) delete loans[x]; save('loans', loans);
+    }
+    return keepGuest(k, name, lang, id);
+  }
+  const keepGuest = (k, name, lang, id) => { const x = guestAt.get(k); if (x && x.id === id) return x; const v = { names: [name], lang, id, guest: true }; guestAt.set(k, v); return v; };
+  function castLines(turn, lines, bs, vs) {
+    const map = new Map(), full = bs.map(b => plain(b.str)).join('\n'), ts = turns(), k0 = ts.indexOf(turn); let back = ''; for (let k = k0 - 1; k >= 0 && k > k0 - 6; k--) back = ts[k].textContent.slice(-6000) + '\n' + back;
+    const text = back + '\n' + full, low = norm(text), named = vs.filter(v => v.names[0] !== ALL), seen = named.filter(v => v.names.some(n => nameRx(n).test(low))); if (!seen.length) return map;
+    const allSeen = seen.length === named.length, gs = genders(named, text), gOf = v => gs[named.indexOf(v)] || ''; let recent = [], prev = null, prevSaid = null, prevBi = -9;
+    const touch = v => { recent = [v, ...recent.filter(x => x !== v)].slice(0, 6); }, byName = t => { const n = norm(t); let b = null, at = Infinity, len = 0; for (const v of named) for (const y of v.names) { const m = nameRx(y).exec(n); if (m && (m.index < at || (m.index === at && y.length > len))) { b = v; at = m.index; len = y.length; } } return b && { v: b, at }; };
+    /* Ai có mặt trong lượt này: được nhắc tên, hoặc là người nữ (nam) duy nhất mà truyện có gọi cô (anh) */
+    const now = norm(full), HE = /(?<!\p{L})(?:cô|nàng|ả)(?!\p{L})/u, HIM = /(?<!\p{L})(?:anh|hắn|gã|chàng|y)(?!\p{L})/u, here = named.filter(v => v.names.some(n => nameRx(n).test(now)) || (gOf(v) && named.filter(q => gOf(q) === gOf(v)).length === 1 && (gOf(v) === 'f' ? HE : HIM).test(now)));
+    /* Ghi nhớ những ai vừa được nhắc tới, theo thứ tự trong truyện */
+    const scan = t => { const n = norm(t), l = []; for (const v of named) { let at = -1; for (const y of v.names) { const r = new RegExp(nameRx(y).source, 'gu'); let m; while ((m = r.exec(n))) at = Math.max(at, m.index); } if (at >= 0) l.push([at, v]); } l.sort((a, b) => a[0] - b[0]).forEach(([, v]) => touch(v)); };
+    const byGen = g => { const fit = named.filter(v => gOf(v) === g), dim = named.filter(v => !gOf(v)); if (fit.length === 1 && !dim.length) return { v: fit[0] }; const l = fit.length ? fit : dim; if (l.length === 1) return { v: l[0] }; if (l.length) { const v = recent.find(x => l.includes(x)); return v ? { v } : null; } return allSeen ? { guest: g === 'f' ? 'Cô gái' : 'Người đàn ông', g, pro: true } : null; };
+    /* Ai đứng đầu một vế câu */
+    const head = c => {
+      c = c.trim().replace(LINK, '').replace(PART, '').trim(); if (!c) return null; const n = byName(c); if (n && n.at === 0) return { v: n.v };
+      if (/^(?:anh|chị|em) (?:trai|gái)(?!\p{L})/iu.test(c)) return null; const r = c.match(ROLE); if (r) return { guest: tidy(r[1][0].toUpperCase() + r[1].slice(1)).replace(/(\p{Lu}\p{L}*(?: \p{Lu}\p{L}*)+)(?: \p{Ll}+)+$/u, '$1'), g: R_F.test(r[1]) ? 'f' : R_M.test(r[1]) ? 'm' : '', role: true };
+      if (P_F.test(c)) return byGen('f'); if (P_M.test(c)) return byGen('m'); if (P_YOU.test(c)) return { guest: 'Bạn', g: '', you: true }; if (P_ME.test(c)) return { me: true };
+      const m = c.match(NAMED); if (m) { const w = m[1].split(' '); while (w.length && COMMON.test(w[0])) w.shift(); const nm = w.join(' '); if (!nm) return null; const inn = named.find(v => v.names.some(y => { const p = norm(y).split(/\s+/); return w.every(z => p.includes(norm(z))); })); if (inn && (w.length > 1 || !named.some(v => v !== inn && v.names.some(y => norm(y).split(/\s+/).includes(norm(nm)))))) return { v: inn };
+        if (w.length > 1 || new RegExp(`\\p{Ll}[ ,]+${nm}(?!\\p{L})`, 'u').test(text)) return { guest: nm, g: '', name: true }; }
+      return null;
+    };
+    const subj = s => { const cs = s.split(/[,;–—]|\s-\s/); for (let i = cs.length - 1; i >= 0; i--) { const x = head(cs[i]); if (x) return x; } const n = byName(s); return n && { v: n.v }; };
+    const ends = t => t.split(/(?<=[.!?…。！？])\s+/).filter(x => /\p{L}/u.test(x));
+    const lead = t => { const l = ends(t); for (let i = l.length - 1; i >= 0 && i >= l.length - 4; i--) { const x = subj(l[i]); if (x) return { ...x, near: i === l.length - 1 }; } return null; };
+    const settle = (x, l, said) => {
+      if (!x || x.me) return null; if (x.v) return x.v; if (!allSeen && !x.role) return null; if ((x.you || x.pro) && !said) return null; if (l.lang === 'vi') return null;
+      return guest(x.guest, x.g, langOf(l, null));
+    };
+    let bi = 0;
+    lines.forEach((l, i) => {
+      const p = lines[i - 1], same = p && p.bi === l.bi, seg = plain(bs[l.bi] ? (same ? bs[l.bi].str.slice(p.b, l.a) : bs[l.bi].str.slice(0, l.a)) : l.before), af = plain(l.after).slice(0, 110);
+      for (; bi < l.bi; bi++) scan(plain(bs[bi].str)); scan(seg);
+      let v = null, sure = true; const open = /[:：,]\s*$/.test(seg), tag = seg.match(/(?:^|[.!?…\n]\s*)([^.!?…,;:：\n]{1,40}?)\s*[:：]\s*$/), x0 = /\p{L}/u.test(seg) ? lead(seg) : null, afHead = !open && ends(af)[0] ? head(ends(af)[0].split(/[,;–—]/)[0]) : null, afSaid = !open && SPOKE.test(af);
+      if (tag) { const t = norm(tag[1]), y = named.find(q => q.names.some(n => t === norm(n))); if (y) v = y; }
+      if (!v && afSaid && afHead) v = settle(afHead, l, true);
+      if (!v && afSaid) { const n = byName(af.match(SPOKE)[0]); if (n) v = n.v; }
+      if (!v && x0) v = settle(x0, l, open);
+      if (!v && afHead && !(x0 && x0.me)) v = settle(afHead, l, false);
+      if (!v && !(x0 && x0.me)) {
+        sure = false; const k = !rxKana.test(l.text) && !rxHangul.test(l.text) && rxCJK.test(l.text) && named.some(q => q.lang === 'zh') && named.some(q => q.lang === 'ja') ? '' : langOf(l, null), able = named.filter(q => q.lang === k), one = able.length === 1 && named.length > 1 ? able[0] : null;
+        if (one) v = one; else if (l.peer) v = null;
+        else if (same) v = prev;
+        else if (p && prev && l.bi - prevBi <= 3) {
+          /* Đoạn ngay trước có lời thoại: đổi người. Giữa hai câu có người khác nói tiếng Việt thì trả lời lại là người cũ. */
+          const mid = bs.slice(prevBi + 1, l.bi).map(b => b.str).join('\n'), tail = bs[prevBi].str.slice(p.b), other = (mid + tail).match(QUOTES)?.some(q => /\p{L}{2}/u.test(q.replace(/[（(][^（()）]*[）)]/g, ''))), nar = lead(plain(mid));
+          if (nar && nar.v) v = nar.v; else if (other || /\p{L}{2}/u.test(plain(mid))) v = prev; else { const near = prevSaid && prevSaid !== prev ? prevSaid : here.length === 2 && here.includes(prev) ? here.find(q => q !== prev) : null; v = near || null; }
+        } else { let q = ''; for (let j = l.bi - 1; j >= 0 && j >= l.bi - 2 && !q.trim(); j--) q = plain(bs[j].str); const y = q && q.length < 400 && lead(q); v = y ? settle(y, l, false) : null; }
+      }
+      if (v) { map.set(l, v); if (v !== prev) prevSaid = prev; prev = v; if (!v.guest) touch(v); } else { prevSaid = prev; prev = null; } prevBi = l.bi; if (!v && sure) sure = false;
+      scan(af);
+    });
+    return map;
+  }
+  /* Người nói của một câu. Trang vẽ lại giữa chừng thì câu đang đọc vẫn giữ người đã nhận ra. */
   function voiceOf(l) {
+    if (l.tale) return null; const vs = voices(); if (!vs.length || !l.turn || cfg.smart === false) return voiceOld(l);
+    const c = cache.get(l.turn); if (!c || !c.lines.includes(l)) { if (l.said) { const v = l.said.guest ? l.said : vs.find(v => same(v.names, l.said.names)); if (v) return v; } return voiceOld(l); }
+    const sig = vs.map(v => v.names.join('/') + v.id + v.lang).join('|') + cfg.guest + Object.keys(gens).length + lineSig(c.lines); let w = WHO.get(c);
+    if (!w || w.sig !== sig) { WHO.set(c, w = { sig, m: new Map() }); try { w.m = castLines(l.turn, c.lines, c.bs || [], vs); } catch (e) { console.warn(NAME, 'chưa nhận ra người nói', e); } askGens(vs); }
+    const v = w.m.get(l) || voiceOld(l); if (v) l.said = v; return v;
+  }
+  const lineSig = ls => ls.reduce((a, l) => a + (l.peer || '') + (l.lang || ''), '');
+  function voiceOld(l) {
     if (l.tale) return null;
     const vs = voices(); if (!vs.length) return null;
     /* Tên phải đứng thành từ riêng: "An" không được khớp vào "Anh". Trong một câu dẫn, người nhắc tới trước là chủ ngữ nên được ưu tiên */
@@ -1587,7 +1683,9 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
   }
   const synth = W.speechSynthesis;
   try { synth?.getVoices(); } catch {}
-  let utter = null;
+  let utter = null, synthOk = false;
+  /* iPhone chỉ cho giọng máy đọc nếu lần đầu gọi đúng lúc bạn chạm. Lúc phải đọc thay Fish thì đã qua cả phút, nên mở khóa sẵn từ cú chạm đầu bằng một câu trống. */
+  if (IOS && synth) { const evs = ['touchend', 'pointerup'], prime = e => { if (!e.isTrusted) return; for (const x of evs) W.removeEventListener(x, prime, true); try { if (synth.speaking || synth.pending) return; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.rate = 2; synth.speak(u); } catch {} }; for (const x of evs) W.addEventListener(x, prime, { capture: true, passive: true }); }
   function phoneVoice(lang) {
     const vs = synth ? synth.getVoices() : []; if (!vs.length) return undefined;    // chưa biết
     const l = v => v.lang.replace('_', '-').toLowerCase(), fit = vs.filter(v => l(v).startsWith(lang) || (lang === 'zh' && /^cmn/.test(l(v))));
@@ -1605,10 +1703,10 @@ nức nở|sobbing`.split('\n')) { const [vi, en] = x.split('|'), k = vi.normali
       let started = false; const end = () => { clearTimeout(t1); clearTimeout(t2); stopNow = null; r(); };
       /* Bộ đọc của Android hay nuốt câu gửi ngay sau khi dừng câu trước: đợi một nhịp, chưa kêu thì gửi lại */
       let tries = 0, t1 = 0; const say = () => { if (tk !== token) return end(); tries++; try { synth.resume?.(); } catch {} synth.speak(u); t1 = setTimeout(look, 2200); };
-      const look = () => { if (started || synth.speaking) return; hush = true; synth.cancel(); if (tries < 3) { t1 = setTimeout(() => { hush = false; say(); }, 300); return; } hush = false; j(new FishErr(-5, `Máy không đọc được tiếng ${LANGS[lang]}. Mở mục Giọng của máy để tải tiếng này.`)); end(); };
+      const look = () => { if (started || synth.speaking) return; hush = true; synth.cancel(); if (tries < 3) { t1 = setTimeout(() => { hush = false; say(); }, 300); return; } hush = false; j(IOS && v && !synthOk ? new FishErr(-4, 'iPhone chưa cho phát giọng máy. Bấm phát lại để nghe.') : new FishErr(-5, `Máy không đọc được tiếng ${LANGS[lang]}. Mở mục Giọng của máy để tải tiếng này.`)); end(); };
       let hush = false;
       const t2 = setTimeout(end, 9000 + text.length * 400);
-      u.onstart = () => { started = true; }; u.onend = end;
+      u.onstart = () => { started = synthOk = true; }; u.onend = end;
       u.onerror = e => { if (hush) return; clearTimeout(t1); clearTimeout(t2); stopNow = null; /interrupted|canceled/.test(e.error) ? r() : j(new FishErr(-5, e.error === 'not-allowed' ? 'Trình duyệt chưa cho phát tiếng. Chạm vào câu thoại để nghe.' : `Máy không đọc được tiếng ${LANGS[lang]}.`)); };
       stopNow = () => { synth.cancel(); end(); }; if (synth.speaking || synth.pending) { hush = true; synth.cancel(); t1 = setTimeout(() => { hush = false; say(); }, 150); } else say();
     });
@@ -2297,7 +2395,7 @@ Trước mỗi câu thoại, xác định cảm xúc bề mặt, cảm xúc th�
 - Vui, thân: [vừa cười vừa nói] [ấm áp, gần gũi] [tinh nghịch, trêu chọc] [phấn khích, vút cao giọng]
 - Sợ, nghi: [thì thầm dồn dập, thở gấp] [run rẩy, lạc tông] [nghi hoặc, dò xét]
 - Cảnh khóc, níu kéo: chẻ thoại thành từng mẩu 2 đến 5 chữ, mỗi mẩu một cặp ngoặc kép, kết bằng "……".
-- Lời thoại viết như người thật nói: dùng … khi chần chừ, —— khi tự ngắt lời, thỉnh thoảng có từ đệm đúng thứ tiếng đó (嗯、那个 / えっと、あの / 음, 저기 / um, I mean / ну, э-э / euh, enfin / ờm, thì, này).
+- Lời thoại viết như người thật nói: dùng … khi chần chừ, —— khi tự ngắt lời, thỉnh thoảng có từ đệm đúng thứ tiếng đó (嗯、那个 / えっと、あの / 음, 저기 / um, I mean / ну, э-э / euh, enfin / äh, also / ờm, thì, này).
 - Mọi câu thoại đều đặt trong dấu ngoặc kép "...", bản dịch tiếng Việt để ngoài, trong (...).
 - Nhân vật nói tiếng Việt thì ghi [...] ngay trong câu thoại tiếng Việt và không kèm bản dịch: "[thở hắt ra bằng mũi] Ừ, đi đi. [nhỏ dần, buông lơi cuối câu] …Nhớ mặc ấm."
 - Không ghi [...] trong lời dẫn và bản dịch tiếng Việt.
@@ -2628,7 +2726,7 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
     [/drowsy|asleep|sleepy|awake|yawn/, .88, .84], [/tired|weary|exhaust|worn out|drained|weak|sick/, .92, .9], [/drunk|tipsy/, .9, 1.04], [/out of breath|breathless|panting|catching their breath/, 1.05, 1], [/sob|crying|tears|choked|breaking/, .9, .92], [/furious|rage|angry|anger|temper/, 1.05, 1.14], [/excit|delight|overjoyed|bouncing/, 1.08, 1.08], [/panic|terrif|frighten|scared/, 1.09, .96], [/sad|sorrow|melanchol|longing|lonely/, .93, .93], [/cold|icy|flat|emotionless|low, warning/, .96, .97], [/hesita|stammer|unsure|shy|fluster/, .95, .92], [/shiver|trembl|shaking/, 1.02, .94]];
   // Thở dài, tặc lưỡi, hừ: Cartesia không có tiếng riêng nên mượn tiếng cảm thán của từng thứ tiếng
   const CT_SND = [[/^sighing/, { zh: '唉……', ja: 'はぁ……', ko: '하아…… ', vi: 'Haizz… ', en: 'Haah… ', ru: 'Эх… ', fr: 'Pff… ', de: 'Hach… ' }], [/^huffing/, { zh: '哼，', ja: 'ふん、', ko: '흥, ', vi: 'Hừ, ', en: 'Hmph, ', ru: 'Хм, ', fr: 'Hmpf, ', de: 'Hmpf, ' }], [/^clicking tongue/, { zh: '啧，', ja: 'ちっ、', ko: '쯧, ', vi: 'Chậc, ', en: 'Tsk, ', ru: 'Тц, ', fr: 'Tss, ', de: 'Tss, ' }], [/^gasping/, { zh: '啊……', ja: 'あっ……', ko: '아…… ', vi: 'A… ', en: 'Ah… ', ru: 'Ах… ', fr: 'Ah… ', de: 'Ah… ' }], [/^sobbing|^sniffling/, { zh: '呜……', ja: 'うっ……', ko: '흑…… ', vi: 'Hức… ', en: 'Uh… ', ru: 'Ох… ', fr: 'Oh… ', de: 'Oh… ' }], [/^chuckling/, { zh: '呵，', ja: 'ふふっ、', ko: '후후, ', vi: 'Hì, ', en: 'Heh, ', ru: 'Хе, ', fr: 'Héhé, ', de: 'Hehe, ' }], [/^yawning/, { zh: '哈啊……', ja: 'ふあぁ……', ko: '하암…… ', vi: 'Oáp… ', en: 'Haaah… ', ru: 'А-а… ', fr: 'Aaah… ', de: 'Uaah… ' }], [/^clear throat/, { zh: '咳，', ja: 'こほん、', ko: '크흠, ', vi: 'E hèm, ', en: 'Ahem, ', ru: 'Кхм, ', fr: 'Hum, ', de: 'Ähem, ' }], [/^groaning/, { zh: '唔……', ja: 'うぅ……', ko: '으…… ', vi: 'Ưm… ', en: 'Ugh… ', ru: 'Ох… ', fr: 'Oh… ', de: 'Oh… ' }], [/^sharp hiss/, { zh: '嘶……', ja: 'いっ……', ko: '씁…… ', vi: 'Xít… ', en: 'Ss… ', ru: 'Сс… ', fr: 'Sss… ', de: 'Sss… ' }]];
-  const CT_AH = /^[\s"“「『]*(?:唉|哎|哼|啧|啊|呜|呵|哈|咳|唔|嘶|嗯|はぁ|ふん|ちっ|あ[っぁ]|うっ|ふふ|ふあ|うぅ|えへ|하아|흥|쯧|아[…,\s]|흑|후후|하암|크흠|으[…,\s]|haizz|hừ|chậc|a[…,\s]|hức|hì|oáp|e hèm|ưm|haah|hmph|tsk|ah|heh|ahem|ugh|эх|хм|тц|ах|pff|hum)/iu;
+  const CT_AH = /^[\s"“「『]*(?:唉|哎|哼|啧|啊|呜|呵|哈|咳|唔|嘶|嗯|はぁ|ふん|ちっ|あ[っぁ]|うっ|ふふ|ふあ|うぅ|えへ|하아|흥|쯧|아[…,\s]|흑|후후|하암|크흠|으[…,\s]|haizz|hừ|chậc|a[…,\s]|hức|hì|oáp|e hèm|ưm|haah|hmph|tsk|ah|heh|ahem|ugh|эх|хм|тц|ах|pff|hum|(?:h?ach|hmpf|tss|hehe|oh|uaah|tja)(?!\p{L}))/iu;
   const CT_RX = CT_FEEL.map(([e, x]) => [e, new RegExp('(?<![a-z])(?:' + x.source + ')', 'i')]), ctBare = c => CT_RX.find(x => x[1].test(c))?.[0] || '';
   /* Mỗi tính cách có câu dặn riêng cho giận, buồn, yêu, ghen... Cảm xúc phải ở đúng nhóm đó, tính cách chỉ đổi cách thể hiện */
   const CT_FAM = { anger: ['angry', 'mad', 'outraged', 'frustrated', 'agitated', 'contempt', 'sarcastic', 'tired'], sad: ['sad', 'hurt', 'dejected', 'melancholic', 'disappointed', 'rejected', 'resigned', 'wistful', 'insecure', 'tired'], love: ['affectionate', 'flirtatious', 'sympathetic', 'grateful', 'happy', 'wistful', 'insecure', 'tired'], shy: ['hesitant', 'insecure', 'confused', 'surprised'], joy: ['happy', 'excited', 'enthusiastic', 'elated', 'proud', 'content', 'amazed', 'surprised', 'affectionate', 'tired'], fear: ['anxious', 'scared', 'panicked', 'alarmed', 'insecure', 'mysterious'], jeal: ['envious'] };
@@ -3265,6 +3363,8 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
         sec('Chỉ dẫn cho giọng Việt'), h('div', { class: 'seg' }, ...[['vi', 'Tiếng Việt'], ['en', 'Tiếng Anh'], ['no', 'Không gửi']].map(([k, n]) => h('button', { 'aria-pressed': String((cfg.viCue || 'vi') === k), onclick: () => { cfg.viCue = k; saveCfg(); renderSheet(); } }, n))),
         h('p', { class: 'note' }, 'Dành cho giọng Việt của Fish. Đổi rồi bấm Diễn lại trên một câu để so. Giọng nào càng diễn càng sượng thì chọn Không gửi.')] : []),
       sec('Tinh chỉnh'), list(cfg.feel && sw('star', 'Diễn theo tính cách', 'Đọc System instructions để biết nhân vật là người thế nào', cfg.pers, () => { cfg.pers = !cfg.pers; }),
+        sw('who', 'Tự nhận ra ai đang nói', 'Hiểu anh, cô là ai và đổi giọng khi hai người đối đáp', cfg.smart !== false, () => { cfg.smart = cfg.smart === false; }),
+        sw('who', 'Giọng riêng cho người lạ', 'Người chưa có giọng thì mượn giọng trong Yêu thích hoặc chat khác', cfg.guest !== false, () => { cfg.guest = cfg.guest === false; }),
         sw('flow', 'Đọc liền mạch', 'Gộp các câu gần nhau của một người cho mượt, tiếng ra chậm hơn chút', cfg.flow, () => { cfg.flow = !cfg.flow; }))];
   }
   let favIn = false;
@@ -3647,7 +3747,7 @@ Trước khi gửi, tự kiểm: có câu nào của nhân vật nước ngoài 
   heed('ggdoc:stop', () => { if (!Q && (busy() || telNow)) stop(); });
   // Mở trang chọn giọng của đúng nhân vật
   heed('ggdoc:voice', q => { const n = tidy(String(q.name || '')).slice(0, 40), i = voices().findIndex(v => v.names.some(x => norm(x) === norm(n))); openSheet(); startDraft(i); if (i < 0) draft.names = n; renderSheet(); });
-  D.documentElement.setAttribute('data-ggdoc', '2.67.0.1');
+  D.documentElement.setAttribute('data-ggdoc', '2.68.1.1');
 
   theme(); place(); setState('idle'); for (const ms of [1500, 4000, 9000]) setTimeout(dodge, ms); setInterval(theme, 5000);
   try { GM_registerMenuCommand('Mở Đọc Thoại', () => openSheet()); GM_registerMenuCommand('Đưa nút về chỗ cũ', () => { cfg.side = 'right'; cfg.y = .27; save('cfg', cfg); place(); orb.hidden = false; toast('Nút đang ở mép phải màn hình.'); }); } catch {}
