@@ -2,7 +2,7 @@
 // @name         Tool Học Cùng Char - @Tn Panh
 // @author       Tn Panh
 // @namespace    ggpt
-// @version      0.4.1
+// @version      0.4.2
 // @description  Học tiếng Trung, Anh, Nhật từ chính lời thoại của char trong Google AI Studio. Gõ /học để vào, /dừng để quay lại truyện, /ôn để ôn, /tra để tra từ. Từ điển tải một lần cho tiếng bạn chọn rồi lưu trong máy. Có Tool Voice Char thì nghe bằng giọng của char
 // @match        https://aistudio.google.com/*
 // @grant        GM_getValue
@@ -17,17 +17,17 @@
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
-/* Tool Học Cùng Char v0.4.1. Chạy riêng, hoặc chạy cùng Voice Char, Chat & Call và theme.
+/* Tool Học Cùng Char v0.4.2. Chạy riêng, hoặc chạy cùng Voice Char, Chat & Call và theme.
    Dữ liệu từ điển (đã rút gọn, gộp và chỉnh định dạng):
    - Trung: CVDICT của Phong Phan (CC BY-SA 4.0), dịch từ CC-CEDICT (CC BY-SA); cấp HSK: complete-hsk-vocabulary của drkameleon (MIT)
-   - Nhật: OpenJLPT và Kotoba (CC BY-SA 4.0), từ JMdict/EDRDG (CC BY-SA 4.0) và danh sách JLPT cộng đồng của Jonathan Waller (CC BY); 724 nghĩa Việt N5-N4 dịch thêm bằng AI
+   - Nhật: OpenJLPT và Kotoba (CC BY-SA 4.0), từ JMdict/EDRDG (CC BY-SA 4.0) và danh sách JLPT cộng đồng của Jonathan Waller (CC BY); nghĩa Việt còn thiếu của N5-N2 dịch thêm bằng AI (724 từ N5-N4, 1537 từ N3, 1689 từ N2), một số mục gốc sai đã được sửa
    - Anh: EVE của quangnd159 (nghĩa thông dụng, viết bằng AI); cấp: CEFR-J của Yukio Tono, TUFS, và Octanove (CC BY-SA 4.0); phiên âm: english-vietnamese-dictionary của Skypedia (CC BY-SA 4.0); biến thể từ: ECDICT của skywind3000
    - Nét chữ (tải từng chữ khi tập viết): hanzi-writer-data và hanzi-writer-data-jp của David Chanin, từ Make Me a Hanzi và AnimCJK (Arphic Public License và giấy phép đi kèm)
    Các file hoc-tu-dien-*.bin được chia sẻ lại theo CC BY-SA 4.0. */
 (() => {
   'use strict';
-  const D = document, W = window; if (D.documentElement.hasAttribute('data-gghoc')) return; D.documentElement.setAttribute('data-gghoc', '0.4.1');
-  const PACK = {"zh": ["bbdbb50cb6e690f8", 739], "ja": ["2449bdedbbf68ed4", 231], "en": ["82cb9d784e5508c7", 560]};                        // { tiếng: [mã kiểm, KB] }
+  const D = document, W = window; if (D.documentElement.hasAttribute('data-gghoc')) return; D.documentElement.setAttribute('data-gghoc', '0.4.2');
+  const PACK = {"zh":["eb8dea4315d6eb07",750],"ja":["6f5629e8e2a9d04f",268],"en":["11cfe1425eee8049",560]};                        // { tiếng: [mã kiểm, KB] }
 
   /* ---------- Lưu trữ ---------- */
   const NS = 'gghoc:', gm = typeof GM_getValue === 'function' && typeof GM_setValue === 'function';
@@ -54,7 +54,7 @@
   const inflate = b => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
   async function pack(l) {
     let b = null; try { b = await shelf('readonly', s => s.get(l)); } catch {} if (b && await good(b, l)) return b; const kb = PACK[l][1], tell = n => { const e = sh.querySelector('.dl'); if (e) e.textContent = `Đang tải từ điển tiếng ${NAME[l]} (${kb} KB)… ${n ? Math.min(99, Math.round(n / kb / 10)) + '%' : ''}`; }; tell(0);
-    for (const f of FROM) { try { b = await pull(f + `hoc-tu-dien-${l}.bin`, tell); if (await good(b, l)) { shelf('readwrite', s => s.put(b, l)).catch(() => {}); return b; } } catch (e) { console.warn('[Học Cùng Char] tải từ điển', f, e); } }
+    for (const f of FROM) { try { b = await pull(f + `hoc-tu-dien-${l}-v2.bin`, tell); if (await good(b, l)) { shelf('readwrite', s => s.put(b, l)).catch(() => {}); return b; } } catch (e) { console.warn('[Học Cùng Char] tải từ điển', f, e); } }
     throw new Error(`Chưa tải được từ điển tiếng ${NAME[l]} (${kb} KB). Kiểm tra mạng rồi thử lại. Tool chỉ cần tải một lần.`);
   }
   /* Nét của một chữ: tải khi cần (vài KB), cất trong máy. Không có thì bỏ qua bài viết. */
@@ -133,6 +133,7 @@
 
   /* ---------- Chọn nghĩa hợp với câu ---------- */
   const norm = x => x.normalize('NFC').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^\p{L}\d\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const ipa = r => (r ? `/${r}/` : '');
   const glossOf = f => f.vi || f.en, senses = f => glossOf(f).split(/;\s*/);
   function fit(e, tr) { const t = ` ${norm(tr || '')} `; for (const f of e.f) for (const s of senses(f)) if (s.split(/,\s*/).some(p => norm(p) && t.includes(` ${norm(p)} `))) return { f, s, sure: true }; return { f: e.f[0], s: senses(e.f[0])[0], sure: false }; }
 
@@ -313,14 +314,14 @@ mark{background:linear-gradient(transparent 12%,var(--hi) 12% 88%,transparent 88
   const big = (e, l) => h('div', { class: 'word', lang: TAG[l] }, l === 'en' ? h('span', { class: 'rule' }, e.w) : [...e.w].map(c => h('span', { class: 'box' }, c)));
   const mark = (l, s) => { const i = l.text.indexOf(s); return h('p', { class: 'line', lang: TAG[l.lang] }, i < 0 ? l.text : [l.text.slice(0, i), h('mark', {}, s), l.text.slice(i + s.length)]); };
   const ear = (label, f) => h('button', { class: 'ear', onclick: f }, ico('loa', 20), h('span', {}, label));
-  const info = (e, tr) => { const m = fit(e, tr); return [e.f.map(f => h('div', { class: 'mean' }, h('div', { class: 'rd' }, S?.lang === 'en' || e.lang === 'en' ? `/${f.rd}/` : f.rd), f.vi ? h('p', { class: 'vi' }, senses(f).map((s, i) => [i ? '; ' : '', m.sure && s === m.s && f === m.f ? h('mark', {}, s) : s])) : h('p', { class: 'warn' }, 'Từ điển chưa có nghĩa Việt cho từ này, xem nghĩa Anh bên dưới.'), h('p', { class: 'en', lang: 'en' }, f.en))), e.f.length > 1 && h('p', { class: 'warn' }, 'Từ này có nhiều cách đọc, tùy câu.'), e.het && h('p', { class: 'warn' }, 'Từ này đổi cách đọc hoặc trọng âm tùy nghĩa. Phiên âm trên chỉ là một cách.'), tr && !m.sure && h('p', { class: 'warn' }, 'Chưa chắc nghĩa nào hợp với câu trên. So với bản dịch của câu nhé.')]; };
+  const info = (e, tr) => { const m = fit(e, tr); return [e.f.map(f => h('div', { class: 'mean' }, h('div', { class: 'rd' }, S?.lang === 'en' || e.lang === 'en' ? ipa(f.rd) : f.rd), f.vi ? h('p', { class: 'vi' }, senses(f).map((s, i) => [i ? '; ' : '', m.sure && s === m.s && f === m.f ? h('mark', {}, s) : s])) : h('p', { class: 'warn' }, 'Từ điển chưa có nghĩa Việt cho từ này, xem nghĩa Anh bên dưới.'), h('p', { class: 'en', lang: 'en' }, f.en))), e.f.length > 1 && h('p', { class: 'warn' }, 'Từ này có nhiều cách đọc, tùy câu.'), e.het && h('p', { class: 'warn' }, 'Từ này đổi cách đọc hoặc trọng âm tùy nghĩa. Phiên âm trên chỉ là một cách.'), tr && !m.sure && h('p', { class: 'warn' }, 'Chưa chắc nghĩa nào hợp với câu trên. So với bản dịch của câu nhé.')]; };
 
   function step() {
     if (!S) return home(); const t = S.q[S.i]; if (!t) return finish(); root.dataset.l = S.lang; const bar = h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Tiến độ', 'aria-valuenow': S.i, 'aria-valuemax': S.q.length }, S.q.map((_, i) => h('i', { class: i < S.i ? 'past' : i === S.i ? 'here' : '' }))), next = () => { S.i++; step(); }, x = t.x;
-    if (t.t === 'card') { draw(`Từ mới ${S.i + 1} trên ${S.ws.length}`, bar, h('div', { class: 'desk' }, big(x.e, S.lang), h('div', { class: 'under' }, h('span', { class: 'rd' }, S.lang === 'en' ? `/${x.e.f[0].rd}/` : x.e.f[0].rd), h('button', { class: 'round', 'aria-label': 'Nghe từ', onclick: () => phone(x.e.w, S.lang) }, ico('loa')))), h('div', { class: 'defs' + (x.e.f.length > 1 ? '' : ' solo') }, info(x.e, x.l?.tr)), x.l ? h('div', { class: 'ctx' }, h('div', { class: 'say' }, mark(x.l, x.s), h('button', { class: 'round', 'aria-label': 'Nghe cả câu', onclick: () => sayLine(x.l) }, ico('loa'))), x.l.tr && h('p', { class: 'tr' }, x.l.tr), x.s !== x.e.w && h('small', {}, `Trong câu là “${x.s}”, dạng gốc là “${x.e.w}”.`)) : h('p', { class: 'dim' }, `Từ này lấy từ danh sách ${LV[S.lang](x.e.lv)}, chưa có trong lời thoại gần đây.`), h('p', { class: 'src' }, `${LV[S.lang](x.e.lv)}. Nguồn: ${SRC[S.lang]}`), foot(h('button', { class: 'go', onclick: next }, 'Nhớ rồi'))); phone(x.e.w, S.lang); return; }
+    if (t.t === 'card') { draw(`Từ mới ${S.i + 1} trên ${S.ws.length}`, bar, h('div', { class: 'desk' }, big(x.e, S.lang), h('div', { class: 'under' }, h('span', { class: 'rd' }, S.lang === 'en' ? ipa(x.e.f[0].rd) : x.e.f[0].rd), h('button', { class: 'round', 'aria-label': 'Nghe từ', onclick: () => phone(x.e.w, S.lang) }, ico('loa')))), h('div', { class: 'defs' + (x.e.f.length > 1 ? '' : ' solo') }, info(x.e, x.l?.tr)), x.l ? h('div', { class: 'ctx' }, h('div', { class: 'say' }, mark(x.l, x.s), h('button', { class: 'round', 'aria-label': 'Nghe cả câu', onclick: () => sayLine(x.l) }, ico('loa'))), x.l.tr && h('p', { class: 'tr' }, x.l.tr), x.s !== x.e.w && h('small', {}, `Trong câu là “${x.s}”, dạng gốc là “${x.e.w}”.`)) : h('p', { class: 'dim' }, `Từ này lấy từ danh sách ${LV[S.lang](x.e.lv)}, chưa có trong lời thoại gần đây.`), h('p', { class: 'src' }, `${LV[S.lang](x.e.lv)}. Nguồn: ${SRC[S.lang]}`), foot(h('button', { class: 'go', onclick: next }, 'Nhớ rồi'))); phone(x.e.w, S.lang); return; }
     if (t.t === 'order') return order(t, bar, next); if (t.t === 'write') return write(t, bar, next);
     const head = t.t === 'mean' || t.t === 'read' ? h('div', { class: 'desk' }, big(x.e, S.lang)) : t.t === 'hear' ? h('div', { class: 'desk hear' }, h('button', { class: 'round big', 'aria-label': 'Nghe lại', onclick: () => phone(t.say, S.lang) }, ico('loa', 40))) : t.t === 'cloze' ? h('div', { class: 'desk talk' }, [h('p', { class: 'line', lang: TAG[S.lang] }, x.l.text.replace(x.s, '＿＿')), x.l.tr && h('p', { class: 'tr' }, x.l.tr), !x.l.tr && h('p', { class: 'tr' }, 'Gợi ý nghĩa: ' + fit(x.e, x.l.tr).s)]) : t.t === 'back' ? h('div', { class: 'desk talk' }, h('p', { class: 'ask' }, t.prompt)) : null, out = verdict();
-    const opts = h('div', { class: 'opts' + (t.t === 'mean' ? '' : ' two') }, t.opts.map(o => h('button', { lang: t.t === 'mean' ? null : TAG[S.lang], onclick: ev => { if (out.firstChild) return; const ok = o === t.right; ev.currentTarget.classList.add(ok ? 'ok' : 'no'); if (!ok) [...opts.children].find(b => b.dataset.r)?.classList.add('ok'); opts.classList.add('shut'); out.classList.add(ok ? 'yes' : 'nope'); score(x, ok, t); out.append(h('p', { class: ok ? 'good' : 'badd' }, ok ? 'Đúng.' : `Chưa đúng. “${x.e.w}” ${S.lang === 'en' ? `/${x.e.f[0].rd}/` : x.e.f[0].rd} nghĩa là ${fit(x.e, x.l?.tr).s}.`), h('button', { class: 'go', onclick: next }, 'Tiếp')); out.lastChild.focus(); }, 'data-r': o === t.right ? '1' : null }, o)));
+    const opts = h('div', { class: 'opts' + (t.t === 'mean' ? '' : ' two') }, t.opts.map(o => h('button', { lang: t.t === 'mean' ? null : TAG[S.lang], onclick: ev => { if (out.firstChild) return; const ok = o === t.right; ev.currentTarget.classList.add(ok ? 'ok' : 'no'); if (!ok) [...opts.children].find(b => b.dataset.r)?.classList.add('ok'); opts.classList.add('shut'); out.classList.add(ok ? 'yes' : 'nope'); score(x, ok, t); out.append(h('p', { class: ok ? 'good' : 'badd' }, ok ? 'Đúng.' : `Chưa đúng. “${x.e.w}” ${S.lang === 'en' ? ipa(x.e.f[0].rd) : x.e.f[0].rd} nghĩa là ${fit(x.e, x.l?.tr).s}.`), h('button', { class: 'go', onclick: next }, 'Tiếp')); out.lastChild.focus(); }, 'data-r': o === t.right ? '1' : null }, o)));
     draw(t.t === 'back' ? 'Từ nào có nghĩa này?' : t.prompt, bar, head, opts, out); if (t.t === 'hear') phone(t.say, S.lang);
   }
   async function write(t, bar, next) {
@@ -367,7 +368,7 @@ mark{background:linear-gradient(transparent 12%,var(--hi) 12% 88%,transparent 88
     for (const x of S.ws) { const k = key(x.e), v = book[k]; if (!v) continue; v.b = S.bad.has(k) ? 1 : Math.min(6, (v.b || 0) + 1); v.due = Date.now() + GAP[v.b] * DAY; } save('book', book); const day = new Date().toLocaleDateString('sv'), yes = new Date(Date.now() - DAY).toLocaleDateString('sv'), run = load('run', { d: '', n: 0 }); if (run.d !== day) save('run', { d: day, n: run.d === yes ? run.n + 1 : 1 }); const s = S, m = mode(), say1 = s.ws.map(x => x.l).filter(Boolean).pop();
     const pt = Math.round((s.good || 0) / (s.sum || 1) * 10), says = pt === 10 ? 'Trọn bài. Giữ được thế này thì sớm hiểu hết lời char.' : pt >= 8 ? 'Vững rồi, còn vấp vài chỗ. Mai xem lại là nhớ.' : pt >= 5 ? 'Nhớ được hơn nửa. Nghe lại câu của char thêm vài lần nhé.' : 'Bài này khó. Mai ôn lại đúng mấy từ này trước đã.';
     draw(s.review ? 'Ôn xong' : 'Học xong', h('div', { class: 'marks' }, h('div', { class: 'pt' }, h('span', {}, 'Điểm'), V('svg', { viewBox: '0 0 100 80', 'aria-hidden': 'true' }, V('path', { d: 'M58 6C24 2 4 24 8 46s34 32 60 24 32-40 14-54S36 4 22 18' })), h('b', {}, pt)), h('div', { class: 'cm' }, h('span', {}, 'Lời phê'), h('p', {}, says))),
-      h('div', { class: 'got' }, s.ws.map(x => h('div', {}, h('b', { lang: TAG[s.lang] }, x.e.w), h('span', { class: 'rd' }, s.lang === 'en' ? `/${x.e.f[0].rd}/` : x.e.f[0].rd), h('span', {}, fit(x.e, x.l?.tr).s), h('small', {}, s.bad.has(key(x.e)) ? 'mai ôn lại' : `ôn lại sau ${GAP[book[key(x.e)]?.b || 1]} ngày`)))),
+      h('div', { class: 'got' }, s.ws.map(x => h('div', {}, h('b', { lang: TAG[s.lang] }, x.e.w), h('span', { class: 'rd' }, s.lang === 'en' ? ipa(x.e.f[0].rd) : x.e.f[0].rd), h('span', {}, fit(x.e, x.l?.tr).s), h('small', {}, s.bad.has(key(x.e)) ? 'mai ôn lại' : `ôn lại sau ${GAP[book[key(x.e)]?.b || 1]} ngày`)))),
       Ear && say1 && h('button', { class: 'rowlink', onclick: () => speak(say1, () => { S = s; finish1(s); }) }, ico('mic'), h('span', {}, 'Nói lại câu của char')), h('button', { class: 'rowlink', onclick: () => begin({ lang: s.lang }) }, ico('but'), h('span', {}, 'Học thêm từ mới')),
       foot(!s.review && m.on && [h('button', { class: 'go', onclick: askSecret }, ico('khoa'), h('span', {}, 'Xin char một câu bị khóa')), h('p', { class: 'dim' }, 'Char nói một câu mới, bản dịch bị giấu. Tốn một lượt AI.')], m.on ? h('button', { class: 'sub', onclick: stop }, 'Dừng, về truyện') : h('button', { class: 'go', onclick: shut }, 'Xong'))); S.i = S.q.length; const page = [...sheet.childNodes]; finish1 = () => { sheet.replaceChildren(...page); show(); };
   }
@@ -400,7 +401,7 @@ mark{background:linear-gradient(transparent 12%,var(--hi) 12% 88%,transparent 88
   }
   function tune() {
     const l = cfg.lang || 'zh', who = h('input', { value: teacher[chatId()] || '', placeholder: guess[chatId()] || 'Tự nhận từ truyện', 'aria-label': 'Tên char đọc câu', onchange: () => { const v = who.value.trim().slice(0, 40); if (v) teacher[chatId()] = v; else delete teacher[chatId()]; save('teacher', teacher); } }), set = (t, ...k) => h('div', { class: 'set' }, h('span', {}, t), ...k);
-    draw('Cài đặt', set(`Mức tiếng ${NAME[l]}`, seg(Array.from({ length: NLV[l] }, (_, i) => [i + 1, LV[l](i + 1)]), cfg.lv[l], v => (cfg.lv[l] = v), 'Mức', tune), l === 'ja' && (cfg.lv.ja || 0) > 2 && h('p', { class: 'warn' }, 'Từ N3 trở lên, đa số từ mới chỉ có nghĩa tiếng Anh.')), set('Số từ mỗi buổi', seg([[3, '3'], [5, '5'], [8, '8']], cfg.n, v => (cfg.n = v), 'Số từ', tune)), set('Tập viết chữ Trung, Nhật', seg([[true, 'Có'], [false, 'Không']], cfg.pen, v => (cfg.pen = v), 'Tập viết', tune)), set('Sau buổi học, char', seg([[true, 'Nhớ là đã dạy'], [false, 'Coi như chưa có']], cfg.keep, v => (cfg.keep = v), 'Char nhớ', tune)),
+    draw('Cài đặt', set(`Mức tiếng ${NAME[l]}`, seg(Array.from({ length: NLV[l] }, (_, i) => [i + 1, LV[l](i + 1)]), cfg.lv[l], v => (cfg.lv[l] = v), 'Mức', tune), l === 'ja' && (cfg.lv.ja || 0) > 3 && h('p', { class: 'warn' }, 'Ở N1, đa số từ mới chỉ có nghĩa tiếng Anh.')), set('Số từ mỗi buổi', seg([[3, '3'], [5, '5'], [8, '8']], cfg.n, v => (cfg.n = v), 'Số từ', tune)), set('Tập viết chữ Trung, Nhật', seg([[true, 'Có'], [false, 'Không']], cfg.pen, v => (cfg.pen = v), 'Tập viết', tune)), set('Sau buổi học, char', seg([[true, 'Nhớ là đã dạy'], [false, 'Coi như chưa có']], cfg.keep, v => (cfg.keep = v), 'Char nhớ', tune)),
       set('Char đọc câu', voiceOn() ? who : h('p', { class: 'dim' }, 'Chưa thấy Tool Voice Char nên đang dùng giọng máy.')), set('Nút nổi', seg([[true, 'Hiện'], [false, 'Ẩn, chỉ dùng lệnh']], cfg.fab, v => (cfg.fab = v), 'Nút nổi', tune)), h('div', { class: 'set cmds' }, h('span', {}, 'Lệnh gõ trong ô chat'), [['/học', 'học từ mới, thêm được như /học nhật 5'], ['/học câu này', 'học từ câu char vừa nói'], ['/ôn', 'ôn từ cũ'], ['/tra', 'chạm từ để tra, hoặc /tra 舍不得'], ['/dừng', 'về lại truyện']].map(([a, b]) => h('p', {}, h('b', {}, a), b))));
   }
   rise(); badge(); place(); let was = chatId(); setInterval(() => { if (chatId() !== was) { const old = was; was = chatId(); if (old === 'moi' && modes.moi) { modes[was] = modes.moi; delete modes.moi; save('modes', modes); } if (old === 'moi' && used.moi) mine(); S = null; shut(); badge(); } }, 700);
